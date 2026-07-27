@@ -369,13 +369,10 @@ public sealed class InjectionTests
 
             await UpdateConfigProperty("FirstValue", "updated-first-value");
 
-            await WaitForUpdatedData<FirstConfig>(client, "/FirstMonitorConcrete",
+            // Wait for the injected singleton (not IOptionsMonitor.CurrentValue) to reflect the change.
+            // The singleton is updated by the OnChange callback, which also produces the log entries.
+            await WaitForUpdatedData<FirstConfig>(client, "/FirstConcrete",
                 x => x.FirstValue == "updated-first-value");
-
-            // Wait for the OnChange callback to fire and produce log entries (IOptionsMonitor.CurrentValue
-            // updates before the OnChange callback runs on Linux).
-            await WaitForLogEntry(logCountBefore, x =>
-                x.EventId.Id == 5001 && x.Category == "WebTestHost.FirstConfig");
 
             var newEntries = _factory.LogCapture.GetEntriesSince(logCountBefore);
 
@@ -406,11 +403,8 @@ public sealed class InjectionTests
 
             await UpdateConfigProperty("SecondValue", "updated-second-value");
 
-            await WaitForUpdatedData<SecondConfig>(client, "/SecondMonitorConcrete",
+            await WaitForUpdatedData<SecondConfig>(client, "/SecondConcrete",
                 x => x.SecondValue == "updated-second-value");
-
-            await WaitForLogEntry(logCountBefore, x =>
-                x.EventId.Id == 5001 && x.Category == "WebTestHost.SecondConfig");
 
             var newEntries = _factory.LogCapture.GetEntriesSince(logCountBefore);
 
@@ -440,11 +434,8 @@ public sealed class InjectionTests
 
             await UpdateConfigProperty("ThirdValue", "updated-third-value");
 
-            await WaitForUpdatedData<ThirdConfig>(client, "/ThirdMonitorConcrete",
+            await WaitForUpdatedData<ThirdConfig>(client, "/ThirdConcrete",
                 x => x.ThirdValue == "updated-third-value");
-
-            await WaitForLogEntry(logCountBefore, x =>
-                x.EventId.Id == 5001 && x.Category == "WebTestHost.ThirdConfig");
 
             var newEntries = _factory.LogCapture.GetEntriesSince(logCountBefore);
 
@@ -474,11 +465,8 @@ public sealed class InjectionTests
 
             await UpdateConfigProperty("TimeoutInSeconds", 90);
 
-            await WaitForUpdatedData<ThirdConfig>(client, "/ThirdMonitorConcrete",
+            await WaitForUpdatedData<ThirdConfig>(client, "/ThirdConcrete",
                 x => x.TimeoutInSeconds == 90);
-
-            await WaitForLogEntry(logCountBefore, x =>
-                x.EventId.Id == 5001 && x.Category == "WebTestHost.ThirdConfig");
 
             var newEntries = _factory.LogCapture.GetEntriesSince(logCountBefore);
 
@@ -510,11 +498,8 @@ public sealed class InjectionTests
             // The original config has no MoreValues entries. Add some to trigger a count change.
             await UpdateConfigValues("MoreValues", new[] { "value-a", "value-b" });
 
-            await WaitForUpdatedData<SecondConfig>(client, "/SecondMonitorConcrete",
+            await WaitForUpdatedData<SecondConfig>(client, "/SecondConcrete",
                 x => x.MoreValues.Count == 2);
-
-            await WaitForLogEntry(logCountBefore, x =>
-                x.EventId.Id == 5001 && x.Category == "WebTestHost.SecondConfig");
 
             var newEntries = _factory.LogCapture.GetEntriesSince(logCountBefore);
 
@@ -642,29 +627,6 @@ public sealed class InjectionTests
         } while (predicate(data) == false);
 
         return data;
-    }
-
-    private async Task WaitForLogEntry(int sinceCount, Predicate<CapturedLogEntry> predicate)
-    {
-        var timestamp = Stopwatch.StartNew();
-        var maxTime = TimeSpan.FromSeconds(10);
-
-        while (true)
-        {
-            if (timestamp.Elapsed > maxTime)
-            {
-                throw new TimeoutException("Timed out waiting for expected log entry.");
-            }
-
-            var entries = _factory.LogCapture.GetEntriesSince(sinceCount);
-
-            if (entries.Any(x => predicate(x)))
-            {
-                return;
-            }
-
-            await Task.Delay(100).ConfigureAwait(false);
-        }
     }
 
     private async Task UpdateConfigProperty(string propertyName, object newValue)
