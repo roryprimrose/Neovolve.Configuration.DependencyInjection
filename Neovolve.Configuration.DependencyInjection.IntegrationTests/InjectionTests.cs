@@ -372,6 +372,11 @@ public sealed class InjectionTests
             await WaitForUpdatedData<FirstConfig>(client, "/FirstMonitorConcrete",
                 x => x.FirstValue == "updated-first-value");
 
+            // Wait for the OnChange callback to fire and produce log entries (IOptionsMonitor.CurrentValue
+            // updates before the OnChange callback runs on Linux).
+            await WaitForLogEntry(logCountBefore, x =>
+                x.EventId.Id == 5001 && x.Category == "WebTestHost.FirstConfig");
+
             var newEntries = _factory.LogCapture.GetEntriesSince(logCountBefore);
 
             // The property change should be logged with the old and new values.
@@ -381,11 +386,6 @@ public sealed class InjectionTests
                 && x.Message.Contains("FirstValue")
                 && x.Message.Contains("This is the first value")
                 && x.Message.Contains("updated-first-value"));
-
-            // The overall config updated message should be logged.
-            newEntries.Should().Contain(x =>
-                x.EventId.Id == 5001
-                && x.Category == "WebTestHost.FirstConfig");
         }
         finally
         {
@@ -409,6 +409,9 @@ public sealed class InjectionTests
             await WaitForUpdatedData<SecondConfig>(client, "/SecondMonitorConcrete",
                 x => x.SecondValue == "updated-second-value");
 
+            await WaitForLogEntry(logCountBefore, x =>
+                x.EventId.Id == 5001 && x.Category == "WebTestHost.SecondConfig");
+
             var newEntries = _factory.LogCapture.GetEntriesSince(logCountBefore);
 
             newEntries.Should().Contain(x =>
@@ -417,10 +420,6 @@ public sealed class InjectionTests
                 && x.Message.Contains("SecondValue")
                 && x.Message.Contains("This is the second value")
                 && x.Message.Contains("updated-second-value"));
-
-            newEntries.Should().Contain(x =>
-                x.EventId.Id == 5001
-                && x.Category == "WebTestHost.SecondConfig");
         }
         finally
         {
@@ -444,6 +443,9 @@ public sealed class InjectionTests
             await WaitForUpdatedData<ThirdConfig>(client, "/ThirdMonitorConcrete",
                 x => x.ThirdValue == "updated-third-value");
 
+            await WaitForLogEntry(logCountBefore, x =>
+                x.EventId.Id == 5001 && x.Category == "WebTestHost.ThirdConfig");
+
             var newEntries = _factory.LogCapture.GetEntriesSince(logCountBefore);
 
             newEntries.Should().Contain(x =>
@@ -452,10 +454,6 @@ public sealed class InjectionTests
                 && x.Message.Contains("ThirdValue")
                 && x.Message.Contains("This is the third value")
                 && x.Message.Contains("updated-third-value"));
-
-            newEntries.Should().Contain(x =>
-                x.EventId.Id == 5001
-                && x.Category == "WebTestHost.ThirdConfig");
         }
         finally
         {
@@ -479,6 +477,9 @@ public sealed class InjectionTests
             await WaitForUpdatedData<ThirdConfig>(client, "/ThirdMonitorConcrete",
                 x => x.TimeoutInSeconds == 90);
 
+            await WaitForLogEntry(logCountBefore, x =>
+                x.EventId.Id == 5001 && x.Category == "WebTestHost.ThirdConfig");
+
             var newEntries = _factory.LogCapture.GetEntriesSince(logCountBefore);
 
             // The integer property change should log the old and new values.
@@ -488,10 +489,6 @@ public sealed class InjectionTests
                 && x.Message.Contains("TimeoutInSeconds")
                 && x.Message.Contains("30")
                 && x.Message.Contains("90"));
-
-            newEntries.Should().Contain(x =>
-                x.EventId.Id == 5001
-                && x.Category == "WebTestHost.ThirdConfig");
         }
         finally
         {
@@ -515,6 +512,9 @@ public sealed class InjectionTests
 
             await WaitForUpdatedData<SecondConfig>(client, "/SecondMonitorConcrete",
                 x => x.MoreValues.Count == 2);
+
+            await WaitForLogEntry(logCountBefore, x =>
+                x.EventId.Id == 5001 && x.Category == "WebTestHost.SecondConfig");
 
             var newEntries = _factory.LogCapture.GetEntriesSince(logCountBefore);
 
@@ -642,6 +642,29 @@ public sealed class InjectionTests
         } while (predicate(data) == false);
 
         return data;
+    }
+
+    private async Task WaitForLogEntry(int sinceCount, Predicate<CapturedLogEntry> predicate)
+    {
+        var timestamp = Stopwatch.StartNew();
+        var maxTime = TimeSpan.FromSeconds(10);
+
+        while (true)
+        {
+            if (timestamp.Elapsed > maxTime)
+            {
+                throw new TimeoutException("Timed out waiting for expected log entry.");
+            }
+
+            var entries = _factory.LogCapture.GetEntriesSince(sinceCount);
+
+            if (entries.Any(x => predicate(x)))
+            {
+                return;
+            }
+
+            await Task.Delay(100).ConfigureAwait(false);
+        }
     }
 
     private async Task UpdateConfigProperty(string propertyName, object newValue)
