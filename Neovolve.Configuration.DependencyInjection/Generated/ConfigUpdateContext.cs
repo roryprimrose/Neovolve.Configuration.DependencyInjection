@@ -149,6 +149,33 @@ namespace Neovolve.Configuration.DependencyInjection.Generated
         }
 
         /// <inheritdoc />
+        public bool ReportCount(string propertyPath, int previousCount, int updatedCount)
+        {
+            if (_logger == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                if (previousCount == updatedCount)
+                {
+                    return false;
+                }
+
+                LogCountChange(propertyPath, previousCount, updatedCount);
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LogConfigChangeFailed(_logger, _targetType, propertyPath, ex);
+
+                return false;
+            }
+        }
+
+        /// <inheritdoc />
         public void ReportCopyFailure(string propertyName, Exception exception)
         {
             if (_logger == null)

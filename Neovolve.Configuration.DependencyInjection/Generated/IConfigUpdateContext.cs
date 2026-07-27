@@ -80,6 +80,16 @@ namespace Neovolve.Configuration.DependencyInjection.Generated
         bool ReportCount(string propertyPath, ICollection? previousValue, ICollection? updatedValue);
 
         /// <summary>
+        ///     Reports a change in entry count for a collection or dictionary that does not implement
+        ///     <see cref="ICollection" />.
+        /// </summary>
+        /// <param name="propertyPath">The name of the property.</param>
+        /// <param name="previousCount">The number of entries before the update.</param>
+        /// <param name="updatedCount">The number of entries after the update.</param>
+        /// <returns><c>true</c> if a change was logged; otherwise <c>false</c>.</returns>
+        bool ReportCount(string propertyPath, int previousCount, int updatedCount);
+
+        /// <summary>
         ///     Reports that a read only property cannot be updated, applying the configured read only logging policy.
         /// </summary>
         /// <param name="propertyPath">The name of the read only property.</param>

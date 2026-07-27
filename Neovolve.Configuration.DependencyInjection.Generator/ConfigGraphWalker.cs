@@ -191,6 +191,29 @@ internal static class ConfigGraphWalker
             }
         }
 
+        var dictionaryValueType = GetDictionaryValueType(type, compilation);
+
+        if (dictionaryValueType != null)
+        {
+            if (IsScalar(dictionaryValueType))
+            {
+                elementTypeName = dictionaryValueType.ToDisplayString(_fullyQualifiedFormat);
+
+                return PropertyChangeKind.ScalarDictionary;
+            }
+
+            if (dictionaryValueType is INamedTypeSymbol namedValue
+                && namedValue.TypeKind == TypeKind.Class
+                && namedValue.SpecialType != SpecialType.System_String)
+            {
+                // A dictionary with complex values can be walked per-key for nested logging in deep mode.
+                elementTypeName = dictionaryValueType.ToDisplayString(_fullyQualifiedFormat);
+                deepType = namedValue;
+
+                return PropertyChangeKind.ComplexDictionary;
+            }
+        }
+
         if (ImplementsNonGenericICollection(type, compilation))
         {
             return PropertyChangeKind.Countable;
@@ -226,6 +249,56 @@ internal static class ConfigGraphWalker
                 && SymbolEqualityComparer.Default.Equals(implemented.OriginalDefinition, readOnlyListDef))
             {
                 return implemented.TypeArguments[0];
+            }
+        }
+
+        return null;
+    }
+
+    private static ITypeSymbol? GetDictionaryValueType(ITypeSymbol type, Compilation compilation)
+    {
+        var readOnlyDictDef =
+            compilation.GetTypeByMetadataName("System.Collections.Generic.IReadOnlyDictionary`2");
+
+        var dictDef = compilation.GetTypeByMetadataName("System.Collections.Generic.IDictionary`2");
+
+        if (readOnlyDictDef == null && dictDef == null)
+        {
+            return null;
+        }
+
+        if (type is INamedTypeSymbol namedType && namedType.IsGenericType)
+        {
+            if (readOnlyDictDef != null
+                && SymbolEqualityComparer.Default.Equals(namedType.OriginalDefinition, readOnlyDictDef))
+            {
+                return namedType.TypeArguments[1];
+            }
+
+            if (dictDef != null
+                && SymbolEqualityComparer.Default.Equals(namedType.OriginalDefinition, dictDef))
+            {
+                return namedType.TypeArguments[1];
+            }
+        }
+
+        foreach (var implemented in type.AllInterfaces)
+        {
+            if (implemented.IsGenericType == false)
+            {
+                continue;
+            }
+
+            if (readOnlyDictDef != null
+                && SymbolEqualityComparer.Default.Equals(implemented.OriginalDefinition, readOnlyDictDef))
+            {
+                return implemented.TypeArguments[1];
+            }
+
+            if (dictDef != null
+                && SymbolEqualityComparer.Default.Equals(implemented.OriginalDefinition, dictDef))
+            {
+                return implemented.TypeArguments[1];
             }
         }
 

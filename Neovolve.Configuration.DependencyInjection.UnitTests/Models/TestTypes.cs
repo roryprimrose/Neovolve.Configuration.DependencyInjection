@@ -111,4 +111,14 @@
     }
 
     internal record ChildRecord(string Name, int Start, bool End);
+
+    internal class DictionaryScalarType
+    {
+        public Dictionary<string, string> Tags { get; set; } = new();
+    }
+
+    internal class DictionaryComplexType
+    {
+        public Dictionary<string, DeepItem> Endpoints { get; set; } = new();
+    }
 }

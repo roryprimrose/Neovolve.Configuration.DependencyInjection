@@ -21,4 +21,6 @@ using Neovolve.Configuration.DependencyInjection.UnitTests.Models;
     typeof(ReadOnlyType<int>),
     typeof(ValueOnlyType),
     typeof(DeepRoot),
-    typeof(SkipPropertyType))]
+    typeof(SkipPropertyType),
+    typeof(DictionaryScalarType),
+    typeof(DictionaryComplexType))]

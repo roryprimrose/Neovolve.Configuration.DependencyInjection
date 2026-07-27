@@ -258,6 +258,43 @@ internal static class ConfigSourceEmitter
             builder.AppendLine("                        }");
             builder.AppendLine("                    }");
         }
+        else if (property.ChangeKind == PropertyChangeKind.ScalarDictionary)
+        {
+            builder.Append("                    changed |= context.ReportCount(\"").Append(property.Name)
+                .AppendLine("\", previous?.Count ?? 0, current?.Count ?? 0);");
+            builder.AppendLine(
+                "                    if (context.LogNestedChanges && previous != null && current != null)");
+            builder.AppendLine("                    {");
+            builder.AppendLine("                        foreach (var kvp in previous)");
+            builder.AppendLine("                        {");
+            builder.AppendLine("                            if (current.TryGetValue(kvp.Key, out var currentValue))");
+            builder.AppendLine("                            {");
+            builder.Append("                                changed |= context.ReportValue(\"")
+                .Append(property.Name).AppendLine("[\" + kvp.Key + \"]\", kvp.Value, currentValue);");
+            builder.AppendLine("                            }");
+            builder.AppendLine("                        }");
+            builder.AppendLine("                    }");
+        }
+        else if (property.ChangeKind == PropertyChangeKind.ComplexDictionary)
+        {
+            var reporter = ReporterName(property.ElementTypeFullyQualifiedName!);
+
+            builder.Append("                    changed |= context.ReportCount(\"").Append(property.Name)
+                .AppendLine("\", previous?.Count ?? 0, current?.Count ?? 0);");
+            builder.AppendLine(
+                "                    if (context.LogNestedChanges && previous != null && current != null)");
+            builder.AppendLine("                    {");
+            builder.AppendLine("                        foreach (var kvp in previous)");
+            builder.AppendLine("                        {");
+            builder.AppendLine("                            if (current.TryGetValue(kvp.Key, out var currentValue))");
+            builder.AppendLine("                            {");
+            builder.Append("                                changed |= ").Append(reporter).Append(".Report(\"")
+                .Append(property.Name)
+                .AppendLine("[\" + kvp.Key + \"]\", kvp.Value, currentValue, context);");
+            builder.AppendLine("                            }");
+            builder.AppendLine("                        }");
+            builder.AppendLine("                    }");
+        }
         else if (property.ChangeKind == PropertyChangeKind.Countable)
         {
             builder.Append("                    changed |= context.ReportCount(\"").Append(property.Name)
@@ -364,6 +401,56 @@ internal static class ConfigSourceEmitter
         {
             builder.Append("                changed |= context.ReportCount(").Append(path).Append(", previous.")
                 .Append(property.Name).Append(", updated.").Append(property.Name).AppendLine(");");
+
+            return;
+        }
+
+        if (property.ChangeKind == PropertyChangeKind.ScalarDictionary)
+        {
+            builder.AppendLine("                {");
+            builder.Append("                    var nestedPrevious = previous.").Append(property.Name).AppendLine(";");
+            builder.Append("                    var nestedCurrent = updated.").Append(property.Name).AppendLine(";");
+            builder.Append("                    changed |= context.ReportCount(").Append(path)
+                .AppendLine(", nestedPrevious?.Count ?? 0, nestedCurrent?.Count ?? 0);");
+            builder.AppendLine(
+                "                    if (nestedPrevious != null && nestedCurrent != null)");
+            builder.AppendLine("                    {");
+            builder.AppendLine("                        foreach (var kvp in nestedPrevious)");
+            builder.AppendLine("                        {");
+            builder.AppendLine("                            if (nestedCurrent.TryGetValue(kvp.Key, out var currentValue))");
+            builder.AppendLine("                            {");
+            builder.Append("                                changed |= context.ReportValue(").Append(path)
+                .AppendLine(" + \"[\" + kvp.Key + \"]\", kvp.Value, currentValue);");
+            builder.AppendLine("                            }");
+            builder.AppendLine("                        }");
+            builder.AppendLine("                    }");
+            builder.AppendLine("                }");
+
+            return;
+        }
+
+        if (property.ChangeKind == PropertyChangeKind.ComplexDictionary)
+        {
+            var reporter = ReporterName(property.ElementTypeFullyQualifiedName!);
+
+            builder.AppendLine("                {");
+            builder.Append("                    var nestedPrevious = previous.").Append(property.Name).AppendLine(";");
+            builder.Append("                    var nestedCurrent = updated.").Append(property.Name).AppendLine(";");
+            builder.Append("                    changed |= context.ReportCount(").Append(path)
+                .AppendLine(", nestedPrevious?.Count ?? 0, nestedCurrent?.Count ?? 0);");
+            builder.AppendLine(
+                "                    if (nestedPrevious != null && nestedCurrent != null)");
+            builder.AppendLine("                    {");
+            builder.AppendLine("                        foreach (var kvp in nestedPrevious)");
+            builder.AppendLine("                        {");
+            builder.AppendLine("                            if (nestedCurrent.TryGetValue(kvp.Key, out var currentValue))");
+            builder.AppendLine("                            {");
+            builder.Append("                                changed |= ").Append(reporter).Append(".Report(")
+                .Append(path).AppendLine(" + \"[\" + kvp.Key + \"]\", kvp.Value, currentValue, context);");
+            builder.AppendLine("                            }");
+            builder.AppendLine("                        }");
+            builder.AppendLine("                    }");
+            builder.AppendLine("                }");
 
             return;
         }
