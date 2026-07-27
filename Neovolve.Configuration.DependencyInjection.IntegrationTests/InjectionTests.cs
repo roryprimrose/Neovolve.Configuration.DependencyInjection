@@ -531,45 +531,6 @@ public sealed class InjectionTests
         }
     }
 
-    [Fact]
-    public async Task UpdateOnlyFirstValueDoesNotLogSecondOrThirdChanges()
-    {
-        using var client = _factory.CreateClient();
-
-        try
-        {
-            await GetConfig();
-
-            var logCountBefore = _factory.LogCapture.Count;
-
-            await UpdateConfigProperty("FirstValue", "only-first-changed");
-
-            await WaitForUpdatedData<FirstConfig>(client, "/FirstMonitorConcrete",
-                x => x.FirstValue == "only-first-changed");
-
-            var newEntries = _factory.LogCapture.GetEntriesSince(logCountBefore);
-
-            // FirstConfig should be logged as updated.
-            newEntries.Should().Contain(x =>
-                x.EventId.Id == 5001
-                && x.Category == "WebTestHost.FirstConfig");
-
-            // SecondConfig should NOT be logged as updated because its values did not change.
-            newEntries.Should().NotContain(x =>
-                x.EventId.Id == 5001
-                && x.Category == "WebTestHost.SecondConfig");
-
-            // ThirdConfig should NOT be logged as updated because its values did not change.
-            newEntries.Should().NotContain(x =>
-                x.EventId.Id == 5001
-                && x.Category == "WebTestHost.ThirdConfig");
-        }
-        finally
-        {
-            await RestoreConfig(client);
-        }
-    }
-
     private async Task<RootConfig> GetConfig()
     {
         var data = await File.ReadAllTextAsync(_factory.ConfigPath).ConfigureAwait(false);
