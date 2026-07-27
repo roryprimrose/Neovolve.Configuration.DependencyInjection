@@ -254,19 +254,23 @@ Because the generator knows each property's type at compile time, it also decide
 - Scalar values (numbers, strings, enums, and so on) are logged as `from 'old' to 'new'`.
 - Collections of scalar values are logged as an entry count change, or as the individual element values that changed.
 - Collections of complex types are logged only as an entry count change, because logging each element would just repeat the element type name.
+- Dictionaries with scalar values are logged as an entry count change. In `Deep` mode, per-key value differences are also logged using the key's `ToString()` as the path segment (for example `Settings[ApiUrl]`).
+- Dictionaries with complex values are logged as an entry count change. In `Deep` mode, per-key nested property changes are walked using the key as the path segment.
 - Child configuration types are assigned but not logged at the parent, because each child type is registered and logs its own changes independently.
 
-For example, given a `ServerConfig` with a `Name` string, a `Tags` collection of strings and an `Endpoints` collection of `Endpoint` objects, a reload that renames the server and adds a tag logs the following in the default `Summary` mode:
+For example, given a `ServerConfig` with a `Name` string, a `Tags` collection of strings, a `Settings` dictionary and an `Endpoints` collection of `Endpoint` objects, a reload that renames the server, adds a tag and changes a setting logs the following in the default `Summary` mode:
 
 ```text
 Configuration updated on property ServerConfig.Name from 'web-01' to 'web-02'
 Configuration updated on property ServerConfig.Tags from 2 entries to 3 entries
+Configuration updated on property ServerConfig.Settings from 1 entries to 2 entries
 ```
 
-A change to an endpoint's port is not logged in `Summary` mode when the endpoint count is unchanged, because the elements are complex types. Setting the `NestedChangeLogging` option to `Deep` also logs the individual nested changes inside class properties and the elements of collections of classes, using a full property path:
+A change to an endpoint's port is not logged in `Summary` mode when the endpoint count is unchanged, because the elements are complex types. Setting the `NestedChangeLogging` option to `Deep` also logs the individual nested changes inside class properties, collections of classes, and dictionaries, using a full property path:
 
 ```text
 Configuration updated on property ServerConfig.Endpoints[0].Port from '80' to '443'
+Configuration updated on property ServerConfig.Settings[ApiUrl] from 'https://old' to 'https://new'
 ```
 
 Deep logging costs more on deeper graphs and is off by default. It can also repeat a change that a registered child type already logs on its own, because both the parent (using a nested path) and the child type report it.

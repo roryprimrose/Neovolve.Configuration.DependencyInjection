@@ -119,6 +119,30 @@ public class ConfigUpdateContextTests
         sut.ReportCount("Items", previous, updated).Should().BeFalse();
     }
 
+    [Fact]
+    public void ReportCountIntReturnsTrueWhenCountChanges()
+    {
+        var sut = new ConfigUpdateContext(typeof(string), Logger(), new ConfigureWithOptions());
+
+        sut.ReportCount("Items", 1, 2).Should().BeTrue();
+    }
+
+    [Fact]
+    public void ReportCountIntReturnsFalseWhenCountUnchanged()
+    {
+        var sut = new ConfigUpdateContext(typeof(string), Logger(), new ConfigureWithOptions());
+
+        sut.ReportCount("Items", 3, 3).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ReportCountIntReturnsFalseWhenNoLogger()
+    {
+        var sut = new ConfigUpdateContext(typeof(string), null, new ConfigureWithOptions());
+
+        sut.ReportCount("Items", 1, 2).Should().BeFalse();
+    }
+
     private ICacheLogger Logger()
     {
         return _output.BuildLogger();

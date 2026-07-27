@@ -29,6 +29,17 @@ internal enum PropertyChangeKind
     Countable,
 
     /// <summary>
+    ///     A dictionary with scalar values logged as an entry count change, and in deep mode as per-key value differences.
+    /// </summary>
+    ScalarDictionary,
+
+    /// <summary>
+    ///     A dictionary with complex values logged as an entry count change, and in deep mode as per-key nested property
+    ///     changes.
+    /// </summary>
+    ComplexDictionary,
+
+    /// <summary>
     ///     A child configuration type that is registered and logged independently, so it is assigned but not logged at the
     ///     parent.
     /// </summary>

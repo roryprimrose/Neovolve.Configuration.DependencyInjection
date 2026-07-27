@@ -109,6 +109,34 @@ namespace Sample
     }
 }";
 
+    private const string DictionaryGraphSource = @"
+namespace Sample
+{
+    using System.Collections.Generic;
+    using Microsoft.Extensions.Hosting;
+
+    public sealed class EndpointConfig
+    {
+        public string Host { get; set; } = string.Empty;
+        public int Port { get; set; }
+    }
+
+    public sealed class RootConfig
+    {
+        public Dictionary<string, string> Tags { get; set; } = new();
+        public Dictionary<string, int> Ports { get; set; } = new();
+        public Dictionary<string, EndpointConfig> Endpoints { get; set; } = new();
+    }
+
+    public static class Caller
+    {
+        public static void Configure(IHostBuilder builder)
+        {
+            builder.ConfigureWith<RootConfig>();
+        }
+    }
+}";
+
     [Fact]
     public void ClassifiesPropertiesIntoTypedChangeReports()
     {
@@ -139,6 +167,28 @@ namespace Sample
 
         // In deep mode the child is walked via its reporter.
         generated.Should().Contain("global__Sample_ChildConfig_Reporter.Report(\"Child\"");
+    }
+
+    [Fact]
+    public void ClassifiesDictionaryPropertiesIntoTypedChangeReports()
+    {
+        var harness = GeneratorTestHarness.Run(DictionaryGraphSource);
+
+        harness.CompilationErrors.Should().BeEmpty();
+
+        var generated = harness.GeneratedSources[0];
+
+        // Scalar dictionary -> ReportCount for count, then per-key ReportValue in deep mode.
+        generated.Should().Contain("context.ReportCount(\"Tags\", previous?.Count ?? 0, current?.Count ?? 0)");
+        generated.Should().Contain("context.ReportValue(\"Tags[\" + kvp.Key + \"]\", kvp.Value, currentValue)");
+
+        // Another scalar dictionary (int values).
+        generated.Should().Contain("context.ReportCount(\"Ports\", previous?.Count ?? 0, current?.Count ?? 0)");
+        generated.Should().Contain("context.ReportValue(\"Ports[\" + kvp.Key + \"]\", kvp.Value, currentValue)");
+
+        // Complex dictionary -> ReportCount for count, then per-key reporter walk in deep mode.
+        generated.Should().Contain("context.ReportCount(\"Endpoints\", previous?.Count ?? 0, current?.Count ?? 0)");
+        generated.Should().Contain("global__Sample_EndpointConfig_Reporter.Report(\"Endpoints[\" + kvp.Key + \"]\"");
     }
 
     [Fact]
@@ -733,6 +783,11 @@ namespace Sample
 
         public bool ReportCount(string propertyPath, System.Collections.ICollection? previousValue,
             System.Collections.ICollection? updatedValue)
+        {
+            return false;
+        }
+
+        public bool ReportCount(string propertyPath, int previousCount, int updatedCount)
         {
             return false;
         }

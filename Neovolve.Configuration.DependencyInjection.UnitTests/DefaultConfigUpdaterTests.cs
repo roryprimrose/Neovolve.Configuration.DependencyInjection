@@ -461,6 +461,154 @@ namespace Neovolve.Configuration.DependencyInjection.UnitTests
             injectedConfig.Ignored.Should().Be("ignored-old");
         }
 
+        [Fact]
+        public void UpdateConfigCopiesDictionaryProperty()
+        {
+            var injectedConfig = new DictionaryScalarType();
+            injectedConfig.Tags["key1"] = "old-value";
+
+            var updatedConfig = new DictionaryScalarType();
+            updatedConfig.Tags["key1"] = "new-value";
+            updatedConfig.Tags["key2"] = "added";
+
+            var name = Guid.NewGuid().ToString();
+
+            SUT.UpdateConfig(injectedConfig, updatedConfig, name, Service<ILogger>());
+
+            injectedConfig.Tags.Should().BeEquivalentTo(updatedConfig.Tags);
+        }
+
+        [Fact]
+        public void UpdateConfigLogsDictionaryCountChangeInSummaryMode()
+        {
+            var injectedConfig = new DictionaryScalarType();
+            injectedConfig.Tags["key1"] = "value1";
+
+            var updatedConfig = new DictionaryScalarType();
+            updatedConfig.Tags["key1"] = "value1";
+            updatedConfig.Tags["key2"] = "value2";
+
+            var name = Guid.NewGuid().ToString();
+
+            Use(new ConfigureWithOptions
+            {
+                LogPropertyChangeLevel = LogLevel.Information,
+                NestedChangeLogging = NestedChangeLogging.Summary
+            });
+
+            var logger = Service<ICacheLogger<DefaultConfigUpdater>>();
+
+            SUT.UpdateConfig(injectedConfig, updatedConfig, name, logger);
+
+            // Count change is logged.
+            logger.Entries.Should().Contain(x => x.EventId.Id == 5000 && x.Message.Contains("Tags")
+                                                                      && x.Message.Contains("entries"));
+        }
+
+        [Fact]
+        public void UpdateConfigDoesNotLogDictionaryPerKeyChangeInSummaryMode()
+        {
+            var injectedConfig = new DictionaryScalarType();
+            injectedConfig.Tags["key1"] = "old-value";
+
+            var updatedConfig = new DictionaryScalarType();
+            updatedConfig.Tags["key1"] = "new-value";
+
+            var name = Guid.NewGuid().ToString();
+
+            Use(new ConfigureWithOptions
+            {
+                LogPropertyChangeLevel = LogLevel.Information,
+                NestedChangeLogging = NestedChangeLogging.Summary
+            });
+
+            var logger = Service<ICacheLogger<DefaultConfigUpdater>>();
+
+            SUT.UpdateConfig(injectedConfig, updatedConfig, name, logger);
+
+            // In summary mode, same count means no per-key change is logged.
+            logger.Entries.Should().NotContain(x => x.Message.Contains("Tags[key1]"));
+        }
+
+        [Fact]
+        public void UpdateConfigLogsDictionaryPerKeyChangeInDeepMode()
+        {
+            var injectedConfig = new DictionaryScalarType();
+            injectedConfig.Tags["key1"] = "old-value";
+
+            var updatedConfig = new DictionaryScalarType();
+            updatedConfig.Tags["key1"] = "new-value";
+
+            var name = Guid.NewGuid().ToString();
+
+            Use(new ConfigureWithOptions
+            {
+                LogPropertyChangeLevel = LogLevel.Information,
+                NestedChangeLogging = NestedChangeLogging.Deep
+            });
+
+            var logger = Service<ICacheLogger<DefaultConfigUpdater>>();
+
+            SUT.UpdateConfig(injectedConfig, updatedConfig, name, logger);
+
+            // In deep mode, per-key value change is logged.
+            logger.Entries.Should().Contain(x => x.EventId.Id == 5000
+                                                 && x.Message.Contains("Tags[key1]")
+                                                 && x.Message.Contains("old-value")
+                                                 && x.Message.Contains("new-value"));
+        }
+
+        [Fact]
+        public void UpdateConfigLogsDictionaryComplexPerKeyChangeInDeepMode()
+        {
+            var injectedConfig = new DictionaryComplexType();
+            injectedConfig.Endpoints["api"] = new DeepItem { Value = "old" };
+
+            var updatedConfig = new DictionaryComplexType();
+            updatedConfig.Endpoints["api"] = new DeepItem { Value = "new" };
+
+            var name = Guid.NewGuid().ToString();
+
+            Use(new ConfigureWithOptions
+            {
+                LogPropertyChangeLevel = LogLevel.Information,
+                NestedChangeLogging = NestedChangeLogging.Deep
+            });
+
+            var logger = Service<ICacheLogger<DefaultConfigUpdater>>();
+
+            SUT.UpdateConfig(injectedConfig, updatedConfig, name, logger);
+
+            // In deep mode, nested property change is logged with key path.
+            logger.Entries.Should().Contain(x => x.EventId.Id == 5000
+                                                 && x.Message.Contains("Endpoints[api].Value"));
+        }
+
+        [Fact]
+        public void UpdateConfigDoesNotLogDictionaryComplexPerKeyChangeInSummaryMode()
+        {
+            var injectedConfig = new DictionaryComplexType();
+            injectedConfig.Endpoints["api"] = new DeepItem { Value = "old" };
+
+            var updatedConfig = new DictionaryComplexType();
+            updatedConfig.Endpoints["api"] = new DeepItem { Value = "new" };
+
+            var name = Guid.NewGuid().ToString();
+
+            Use(new ConfigureWithOptions
+            {
+                LogPropertyChangeLevel = LogLevel.Information,
+                NestedChangeLogging = NestedChangeLogging.Summary
+            });
+
+            var logger = Service<ICacheLogger<DefaultConfigUpdater>>();
+
+            SUT.UpdateConfig(injectedConfig, updatedConfig, name, logger);
+
+            // In summary mode, unchanged count means no log entries for the dictionary.
+            logger.Entries.Should().NotContain(x => x.Message.Contains("Endpoints[api]"));
+        }
+
         private DefaultConfigUpdater SUT => GetSUT<DefaultConfigUpdater>();
     }
 }

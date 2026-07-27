@@ -356,6 +356,220 @@ public sealed class InjectionTests
         }
     }
 
+    [Fact]
+    public async Task UpdateFirstValueLogsPropertyChange()
+    {
+        using var client = _factory.CreateClient();
+
+        try
+        {
+            await GetConfig();
+
+            var logCountBefore = _factory.LogCapture.Count;
+
+            await UpdateConfigProperty("FirstValue", "updated-first-value");
+
+            await WaitForUpdatedData<FirstConfig>(client, "/FirstMonitorConcrete",
+                x => x.FirstValue == "updated-first-value");
+
+            var newEntries = _factory.LogCapture.GetEntriesSince(logCountBefore);
+
+            // The property change should be logged with the old and new values.
+            newEntries.Should().Contain(x =>
+                x.EventId.Id == 5000
+                && x.Category == "WebTestHost.FirstConfig"
+                && x.Message.Contains("FirstValue")
+                && x.Message.Contains("This is the first value")
+                && x.Message.Contains("updated-first-value"));
+
+            // The overall config updated message should be logged.
+            newEntries.Should().Contain(x =>
+                x.EventId.Id == 5001
+                && x.Category == "WebTestHost.FirstConfig");
+        }
+        finally
+        {
+            await RestoreConfig(client);
+        }
+    }
+
+    [Fact]
+    public async Task UpdateSecondValueLogsPropertyChange()
+    {
+        using var client = _factory.CreateClient();
+
+        try
+        {
+            await GetConfig();
+
+            var logCountBefore = _factory.LogCapture.Count;
+
+            await UpdateConfigProperty("SecondValue", "updated-second-value");
+
+            await WaitForUpdatedData<SecondConfig>(client, "/SecondMonitorConcrete",
+                x => x.SecondValue == "updated-second-value");
+
+            var newEntries = _factory.LogCapture.GetEntriesSince(logCountBefore);
+
+            newEntries.Should().Contain(x =>
+                x.EventId.Id == 5000
+                && x.Category == "WebTestHost.SecondConfig"
+                && x.Message.Contains("SecondValue")
+                && x.Message.Contains("This is the second value")
+                && x.Message.Contains("updated-second-value"));
+
+            newEntries.Should().Contain(x =>
+                x.EventId.Id == 5001
+                && x.Category == "WebTestHost.SecondConfig");
+        }
+        finally
+        {
+            await RestoreConfig(client);
+        }
+    }
+
+    [Fact]
+    public async Task UpdateThirdValueLogsPropertyChange()
+    {
+        using var client = _factory.CreateClient();
+
+        try
+        {
+            await GetConfig();
+
+            var logCountBefore = _factory.LogCapture.Count;
+
+            await UpdateConfigProperty("ThirdValue", "updated-third-value");
+
+            await WaitForUpdatedData<ThirdConfig>(client, "/ThirdMonitorConcrete",
+                x => x.ThirdValue == "updated-third-value");
+
+            var newEntries = _factory.LogCapture.GetEntriesSince(logCountBefore);
+
+            newEntries.Should().Contain(x =>
+                x.EventId.Id == 5000
+                && x.Category == "WebTestHost.ThirdConfig"
+                && x.Message.Contains("ThirdValue")
+                && x.Message.Contains("This is the third value")
+                && x.Message.Contains("updated-third-value"));
+
+            newEntries.Should().Contain(x =>
+                x.EventId.Id == 5001
+                && x.Category == "WebTestHost.ThirdConfig");
+        }
+        finally
+        {
+            await RestoreConfig(client);
+        }
+    }
+
+    [Fact]
+    public async Task UpdateTimeoutLogsValueTypeChange()
+    {
+        using var client = _factory.CreateClient();
+
+        try
+        {
+            await GetConfig();
+
+            var logCountBefore = _factory.LogCapture.Count;
+
+            await UpdateConfigProperty("TimeoutInSeconds", 90);
+
+            await WaitForUpdatedData<ThirdConfig>(client, "/ThirdMonitorConcrete",
+                x => x.TimeoutInSeconds == 90);
+
+            var newEntries = _factory.LogCapture.GetEntriesSince(logCountBefore);
+
+            // The integer property change should log the old and new values.
+            newEntries.Should().Contain(x =>
+                x.EventId.Id == 5000
+                && x.Category == "WebTestHost.ThirdConfig"
+                && x.Message.Contains("TimeoutInSeconds")
+                && x.Message.Contains("30")
+                && x.Message.Contains("90"));
+
+            newEntries.Should().Contain(x =>
+                x.EventId.Id == 5001
+                && x.Category == "WebTestHost.ThirdConfig");
+        }
+        finally
+        {
+            await RestoreConfig(client);
+        }
+    }
+
+    [Fact]
+    public async Task UpdateCollectionLogsCountChange()
+    {
+        using var client = _factory.CreateClient();
+
+        try
+        {
+            await GetConfig();
+
+            var logCountBefore = _factory.LogCapture.Count;
+
+            // The original config has no MoreValues entries. Add some to trigger a count change.
+            await UpdateConfigValues("MoreValues", new[] { "value-a", "value-b" });
+
+            await WaitForUpdatedData<SecondConfig>(client, "/SecondMonitorConcrete",
+                x => x.MoreValues.Count == 2);
+
+            var newEntries = _factory.LogCapture.GetEntriesSince(logCountBefore);
+
+            // The collection change should log the entry count difference.
+            newEntries.Should().Contain(x =>
+                x.EventId.Id == 5000
+                && x.Category == "WebTestHost.SecondConfig"
+                && x.Message.Contains("MoreValues")
+                && x.Message.Contains("entries"));
+        }
+        finally
+        {
+            await RestoreConfig(client);
+        }
+    }
+
+    [Fact]
+    public async Task UpdateOnlyFirstValueDoesNotLogSecondOrThirdChanges()
+    {
+        using var client = _factory.CreateClient();
+
+        try
+        {
+            await GetConfig();
+
+            var logCountBefore = _factory.LogCapture.Count;
+
+            await UpdateConfigProperty("FirstValue", "only-first-changed");
+
+            await WaitForUpdatedData<FirstConfig>(client, "/FirstMonitorConcrete",
+                x => x.FirstValue == "only-first-changed");
+
+            var newEntries = _factory.LogCapture.GetEntriesSince(logCountBefore);
+
+            // FirstConfig should be logged as updated.
+            newEntries.Should().Contain(x =>
+                x.EventId.Id == 5001
+                && x.Category == "WebTestHost.FirstConfig");
+
+            // SecondConfig should NOT be logged as updated because its values did not change.
+            newEntries.Should().NotContain(x =>
+                x.EventId.Id == 5001
+                && x.Category == "WebTestHost.SecondConfig");
+
+            // ThirdConfig should NOT be logged as updated because its values did not change.
+            newEntries.Should().NotContain(x =>
+                x.EventId.Id == 5001
+                && x.Category == "WebTestHost.ThirdConfig");
+        }
+        finally
+        {
+            await RestoreConfig(client);
+        }
+    }
+
     private async Task<RootConfig> GetConfig()
     {
         var data = await File.ReadAllTextAsync(_factory.ConfigPath).ConfigureAwait(false);
@@ -395,10 +609,21 @@ public sealed class InjectionTests
         if (string.IsNullOrWhiteSpace(_originalData) == false
             && _originalConfig != null)
         {
-            // Restore the original config
+            // Force a detectable intermediate change by writing a marker config that sets FirstValue to a
+            // unique value. This ensures the file watcher fires and the hot reload completes for all types
+            // even when the targeted update only changed a deeper property like SecondValue or ThirdValue
+            // (where FirstValue was never modified and the restore predicate would be true immediately).
+            var marker = "__restore_marker_" + Guid.NewGuid().ToString("N");
+            var markerData = _originalData.Replace(_originalConfig.First.FirstValue, marker);
+
+            await File.WriteAllTextAsync(_factory.ConfigPath, markerData).ConfigureAwait(false);
+
+            await WaitForUpdatedData<FirstConfig>(client, "/FirstMonitorConcrete",
+                x => x.FirstValue == marker).ConfigureAwait(false);
+
+            // Now write the original config and wait for it to propagate.
             await File.WriteAllTextAsync(_factory.ConfigPath, _originalData).ConfigureAwait(false);
 
-            // Wait until the data change is available via the API
             await WaitForUpdatedData<FirstConfig>(client, "/FirstMonitorConcrete",
                 x => x.FirstValue == _originalConfig.First.FirstValue).ConfigureAwait(false);
         }
@@ -443,5 +668,60 @@ public sealed class InjectionTests
         } while (predicate(data) == false);
 
         return data;
+    }
+
+    private async Task UpdateConfigProperty(string propertyName, object newValue)
+    {
+        var data = await File.ReadAllTextAsync(_factory.ConfigPath).ConfigureAwait(false);
+
+        var config = Newtonsoft.Json.Linq.JObject.Parse(data);
+
+        var token = config.SelectToken("$.." + propertyName);
+
+        if (token == null)
+        {
+            throw new InvalidOperationException($"Property '{propertyName}' not found in config JSON.");
+        }
+
+        token.Replace(Newtonsoft.Json.Linq.JToken.FromObject(newValue));
+
+        var updatedData = config.ToString(Formatting.Indented);
+
+        _output.WriteLine("Updated disk config: " + updatedData);
+
+        await File.WriteAllTextAsync(_factory.ConfigPath, updatedData).ConfigureAwait(false);
+
+        await Task.Delay(1000).ConfigureAwait(false);
+    }
+
+    private async Task UpdateConfigValues(string propertyName, string[] values)
+    {
+        var data = await File.ReadAllTextAsync(_factory.ConfigPath).ConfigureAwait(false);
+
+        var config = Newtonsoft.Json.Linq.JObject.Parse(data);
+
+        var token = config.SelectToken("$.." + propertyName);
+
+        if (token != null)
+        {
+            token.Replace(new Newtonsoft.Json.Linq.JArray(values));
+        }
+        else
+        {
+            // The property doesn't exist in the JSON yet (e.g. MoreValues is not in the initial config).
+            // Find the parent object and add it.
+            var second = config.SelectToken("$..SecondValue")?.Parent?.Parent;
+            second?.Last?.AddAfterSelf(
+                new Newtonsoft.Json.Linq.JProperty(propertyName,
+                    new Newtonsoft.Json.Linq.JArray(values)));
+        }
+
+        var updatedData = config.ToString(Formatting.Indented);
+
+        _output.WriteLine("Updated disk config: " + updatedData);
+
+        await File.WriteAllTextAsync(_factory.ConfigPath, updatedData).ConfigureAwait(false);
+
+        await Task.Delay(1000).ConfigureAwait(false);
     }
 }
