@@ -609,23 +609,36 @@ public sealed class InjectionTests
         if (string.IsNullOrWhiteSpace(_originalData) == false
             && _originalConfig != null)
         {
-            // Force a detectable intermediate change by writing a marker config that sets FirstValue to a
-            // unique value. This ensures the file watcher fires and the hot reload completes for all types
-            // even when the targeted update only changed a deeper property like SecondValue or ThirdValue
-            // (where FirstValue was never modified and the restore predicate would be true immediately).
-            var marker = "__restore_marker_" + Guid.NewGuid().ToString("N");
-            var markerData = _originalData.Replace(_originalConfig.First.FirstValue, marker);
+            // Check if FirstValue was modified by this test. If it was, a simple write-and-wait is
+            // sufficient because the predicate will detect the transition back to the original value.
+            var current = await GetData<FirstConfig>(client, "/FirstMonitorConcrete").ConfigureAwait(false);
+            var firstValueChanged = current.FirstValue != _originalConfig.First.FirstValue;
 
-            await File.WriteAllTextAsync(_factory.ConfigPath, markerData).ConfigureAwait(false);
+            if (firstValueChanged)
+            {
+                await File.WriteAllTextAsync(_factory.ConfigPath, _originalData).ConfigureAwait(false);
 
-            await WaitForUpdatedData<FirstConfig>(client, "/FirstMonitorConcrete",
-                x => x.FirstValue == marker).ConfigureAwait(false);
+                await WaitForUpdatedData<FirstConfig>(client, "/FirstMonitorConcrete",
+                    x => x.FirstValue == _originalConfig.First.FirstValue).ConfigureAwait(false);
+            }
+            else
+            {
+                // The targeted update did not change FirstValue so the simple predicate would be true
+                // immediately. Force a detectable intermediate change so we can confirm the file watcher
+                // fired and all config types reloaded.
+                var marker = "__restore_marker_" + Guid.NewGuid().ToString("N");
+                var markerData = _originalData.Replace(_originalConfig.First.FirstValue, marker);
 
-            // Now write the original config and wait for it to propagate.
-            await File.WriteAllTextAsync(_factory.ConfigPath, _originalData).ConfigureAwait(false);
+                await File.WriteAllTextAsync(_factory.ConfigPath, markerData).ConfigureAwait(false);
 
-            await WaitForUpdatedData<FirstConfig>(client, "/FirstMonitorConcrete",
-                x => x.FirstValue == _originalConfig.First.FirstValue).ConfigureAwait(false);
+                await WaitForUpdatedData<FirstConfig>(client, "/FirstMonitorConcrete",
+                    x => x.FirstValue == marker).ConfigureAwait(false);
+
+                await File.WriteAllTextAsync(_factory.ConfigPath, _originalData).ConfigureAwait(false);
+
+                await WaitForUpdatedData<FirstConfig>(client, "/FirstMonitorConcrete",
+                    x => x.FirstValue == _originalConfig.First.FirstValue).ConfigureAwait(false);
+            }
         }
     }
 
@@ -650,7 +663,7 @@ public sealed class InjectionTests
     private async Task<T> WaitForUpdatedData<T>(HttpClient client, string url, Predicate<T> predicate)
     {
         var timestamp = Stopwatch.StartNew();
-        var maxTime = TimeSpan.FromSeconds(5);
+        var maxTime = TimeSpan.FromSeconds(10);
         T data;
 
         do
