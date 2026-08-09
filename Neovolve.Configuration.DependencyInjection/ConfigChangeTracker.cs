@@ -12,7 +12,7 @@ namespace Neovolve.Configuration.DependencyInjection
     /// </summary>
     internal sealed partial class ConfigChangeTracker : IConfigChangeTracker, IConfigChangeWriter
     {
-        private readonly IConfigChangeReporterRegistry _registry;
+        private readonly IConfigChangeReportHandler _registry;
         private readonly IConfigureWithOptions _options;
         private readonly Type _targetType;
         private readonly ILogger? _logger;
@@ -24,7 +24,7 @@ namespace Neovolve.Configuration.DependencyInjection
         /// <param name="options">The options that control logging behaviour.</param>
         /// <param name="targetType">The configuration type being updated.</param>
         /// <param name="logger">The optional logger used to record changes.</param>
-        public ConfigChangeTracker(IConfigChangeReporterRegistry registry, IConfigureWithOptions options,
+        public ConfigChangeTracker(IConfigChangeReportHandler registry, IConfigureWithOptions options,
             Type targetType, ILogger? logger)
         {
             _registry = registry;

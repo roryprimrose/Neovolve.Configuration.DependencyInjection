@@ -201,12 +201,12 @@ public class ConfigChangeTrackerTests
         return _output.BuildLogger();
     }
 
-    private static IConfigChangeReporterRegistry EmptyRegistry()
+    private static IConfigChangeReportHandler EmptyRegistry()
     {
         var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
         var provider = Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions
             .BuildServiceProvider(services);
 
-        return new ConfigChangeReporterRegistry(provider);
+        return new ConfigChangeReportHandler(provider);
     }
 }

@@ -1,11 +1,11 @@
 namespace Neovolve.Configuration.DependencyInjection;
 
 /// <summary>
-///     The <see cref="IConfigChangeReporterRegistry" /> interface defines the contract for reporting property value
+///     The <see cref="IConfigChangeReportHandler" /> interface defines the contract for reporting property value
 ///     changes during configuration hot reload. It checks for a custom <see cref="IConfigChangeReporter{T}" />
 ///     and falls back to default <c>ToString()</c>-based formatting when no custom reporter handles the change.
 /// </summary>
-public interface IConfigChangeReporterRegistry
+public interface IConfigChangeReportHandler
 {
     /// <summary>
     ///     Reports a property value change. If a custom <see cref="IConfigChangeReporter{T}" /> is registered and

@@ -94,7 +94,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IConfigValidator, DefaultConfigValidator>();
 
         // Add the reporter registry that resolves IConfigChangeReporter<T> from DI
-        services.TryAddSingleton<IConfigChangeReporterRegistry, ConfigChangeReporterRegistry>();
+        services.TryAddSingleton<IConfigChangeReportHandler, ConfigChangeReportHandler>();
 
         if (GeneratedConfigRegistry.TryGetRegistrar(typeof(T), out var registrar) == false)
         {

@@ -1,4 +1,4 @@
-﻿// ReSharper disable AccessToDisposedClosure
+// ReSharper disable AccessToDisposedClosure
 
 namespace Neovolve.Configuration.DependencyInjection.UnitTests
 {
@@ -16,13 +16,13 @@ namespace Neovolve.Configuration.DependencyInjection.UnitTests
             output.BuildLoggerFor<DefaultConfigUpdater>(LogLevel.Trace))
         {
             var emptyProvider = new ServiceCollection().BuildServiceProvider();
-            Use<IConfigChangeReporterRegistry>(new ConfigChangeReporterRegistry(emptyProvider));
+            Use<IConfigChangeReportHandler>(new ConfigChangeReportHandler(emptyProvider));
         }
 
         [Fact]
         public void ThrowsExceptionWithNullOptions()
         {
-            var registry = Substitute.For<IConfigChangeReporterRegistry>();
+            var registry = Substitute.For<IConfigChangeReportHandler>();
 
             var action = () => new DefaultConfigUpdater(registry, null!);
 

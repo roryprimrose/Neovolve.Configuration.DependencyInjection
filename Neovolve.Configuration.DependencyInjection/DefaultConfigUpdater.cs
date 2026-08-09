@@ -10,7 +10,7 @@ using Neovolve.Configuration.DependencyInjection.Generator;
 /// </summary>
 internal partial class DefaultConfigUpdater : IConfigUpdater
 {
-    private readonly IConfigChangeReporterRegistry _registry;
+    private readonly IConfigChangeReportHandler _registry;
     private readonly IConfigureWithOptions _options;
 
     /// <summary>
@@ -18,7 +18,7 @@ internal partial class DefaultConfigUpdater : IConfigUpdater
     /// </summary>
     /// <param name="registry">The registry of custom change reporters.</param>
     /// <param name="options">The options for updating configuration values.</param>
-    public DefaultConfigUpdater(IConfigChangeReporterRegistry registry, IConfigureWithOptions options)
+    public DefaultConfigUpdater(IConfigChangeReportHandler registry, IConfigureWithOptions options)
     {
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _options = options ?? throw new ArgumentNullException(nameof(options));

@@ -3,15 +3,15 @@ namespace Neovolve.Configuration.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
-///     The <see cref="ConfigChangeReporterRegistry" /> class reports property value changes during configuration hot
+///     The <see cref="ConfigChangeReportHandler" /> class reports property value changes during configuration hot
 ///     reload by delegating to a custom <see cref="IConfigChangeReporter{T}" /> when registered, or falling back to
 ///     default <c>ToString()</c>-based formatting.
 /// </summary>
-internal sealed class ConfigChangeReporterRegistry : IConfigChangeReporterRegistry
+internal sealed class ConfigChangeReportHandler : IConfigChangeReportHandler
 {
     private readonly IServiceProvider _serviceProvider;
 
-    public ConfigChangeReporterRegistry(IServiceProvider serviceProvider)
+    public ConfigChangeReportHandler(IServiceProvider serviceProvider)
     {
         _serviceProvider = serviceProvider;
     }

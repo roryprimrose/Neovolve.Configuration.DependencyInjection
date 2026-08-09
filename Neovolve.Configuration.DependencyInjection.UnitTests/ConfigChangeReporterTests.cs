@@ -113,7 +113,7 @@ public class ConfigChangeReporterTests
         var services = new ServiceCollection();
         services.AddSingleton(reporter);
 
-        var registry = new ConfigChangeReporterRegistry(services.BuildServiceProvider());
+        var registry = new ConfigChangeReportHandler(services.BuildServiceProvider());
         var sut = new ConfigChangeTracker(registry, new ConfigureWithOptions(), typeof(SimpleType), Logger());
 
         sut.ReportValue("Number", 42, 100);
@@ -158,7 +158,7 @@ public class ConfigChangeReporterTests
         var services = new ServiceCollection();
         services.AddSingleton(reporter);
         services.AddSingleton<IConfigureWithOptions>(new ConfigureWithOptions());
-        services.AddSingleton<IConfigChangeReporterRegistry, ConfigChangeReporterRegistry>();
+        services.AddSingleton<IConfigChangeReportHandler, ConfigChangeReportHandler>();
         services.AddTransient<IConfigUpdater, DefaultConfigUpdater>();
 
         var provider = services.BuildServiceProvider();
@@ -217,19 +217,19 @@ public class ConfigChangeReporterTests
             x.EventId.Id == 5004 && x.Message.Contains("First"));
     }
 
-    private IConfigChangeReporterRegistry BuildRegistry<T>(IConfigChangeReporter<T> reporter)
+    private IConfigChangeReportHandler BuildRegistry<T>(IConfigChangeReporter<T> reporter)
     {
         var services = new ServiceCollection();
         services.AddSingleton(reporter);
 
-        return new ConfigChangeReporterRegistry(services.BuildServiceProvider());
+        return new ConfigChangeReportHandler(services.BuildServiceProvider());
     }
 
-    private IConfigChangeReporterRegistry BuildRegistryWithNoReporters()
+    private IConfigChangeReportHandler BuildRegistryWithNoReporters()
     {
         var services = new ServiceCollection();
 
-        return new ConfigChangeReporterRegistry(services.BuildServiceProvider());
+        return new ConfigChangeReportHandler(services.BuildServiceProvider());
     }
 
     [Fact]
@@ -239,7 +239,7 @@ public class ConfigChangeReporterTests
         services.AddSingleton<IDependency, FakeDependency>();
         services.AddConfigChangeReporter<string, DependencyInjectedReporter>();
         services.AddSingleton<IConfigureWithOptions>(new ConfigureWithOptions());
-        services.AddSingleton<IConfigChangeReporterRegistry, ConfigChangeReporterRegistry>();
+        services.AddSingleton<IConfigChangeReportHandler, ConfigChangeReportHandler>();
         services.AddTransient<IConfigUpdater, DefaultConfigUpdater>();
 
         var provider = services.BuildServiceProvider();
