@@ -2,7 +2,7 @@ namespace Neovolve.Configuration.DependencyInjection.UnitTests;
 
 using FluentAssertions;
 using NSubstitute;
-using Neovolve.Configuration.DependencyInjection.Generated;
+using Neovolve.Configuration.DependencyInjection.Generator;
 using Xunit;
 
 public class GeneratedConfigRegistryTests
@@ -94,7 +94,7 @@ public class GeneratedConfigRegistryTests
 
     private sealed class TargetApplier : IConfigValueApplier<Target>
     {
-        public bool Apply(Target injected, Target updated, IConfigUpdateContext context)
+        public bool Apply(Target injected, Target updated, IConfigChangeTracker context)
         {
             return false;
         }

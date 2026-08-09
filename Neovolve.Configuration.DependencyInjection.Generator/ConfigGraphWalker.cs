@@ -15,10 +15,10 @@ internal static class ConfigGraphWalker
     private static readonly SymbolDisplayFormat _fullyQualifiedFormat = SymbolDisplayFormat.FullyQualifiedFormat;
 
     private const string SkipPropertyAttributeName =
-        "Neovolve.Configuration.DependencyInjection.Generated.SkipConfigPropertyAttribute";
+        "Neovolve.Configuration.DependencyInjection.Generator.SkipConfigPropertyAttribute";
 
     private const string SkipTypeAttributeName =
-        "Neovolve.Configuration.DependencyInjection.Generated.SkipConfigTypeAttribute";
+        "Neovolve.Configuration.DependencyInjection.Generator.SkipConfigTypeAttribute";
 
     public static RootModel WalkRoot(INamedTypeSymbol root, Compilation compilation, LocationInfo? invocationLocation,
         CancellationToken cancellationToken)

@@ -7,7 +7,7 @@ namespace Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Neovolve.Configuration.DependencyInjection;
-using Neovolve.Configuration.DependencyInjection.Generated;
+using Neovolve.Configuration.DependencyInjection.Generator;
 
 /// <summary>
 ///     The <see cref="ServiceCollectionExtensions" /> class provides <see cref="IServiceCollection" />
@@ -92,6 +92,9 @@ public static class ServiceCollectionExtensions
 
         // Add the default configuration validator if one is not already registered
         services.TryAddSingleton<IConfigValidator, DefaultConfigValidator>();
+
+        // Add the reporter registry that resolves IConfigChangeReporter<T> from DI
+        services.TryAddSingleton<IConfigChangeReporterRegistry, ConfigChangeReporterRegistry>();
 
         if (GeneratedConfigRegistry.TryGetRegistrar(typeof(T), out var registrar) == false)
         {

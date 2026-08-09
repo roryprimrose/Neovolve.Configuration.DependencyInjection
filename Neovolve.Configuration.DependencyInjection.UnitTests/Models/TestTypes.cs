@@ -1,8 +1,8 @@
-﻿namespace Neovolve.Configuration.DependencyInjection.UnitTests.Models
+namespace Neovolve.Configuration.DependencyInjection.UnitTests.Models
 {
     using System.Collections.ObjectModel;
     using System.Diagnostics.CodeAnalysis;
-    using Neovolve.Configuration.DependencyInjection.Generated;
+    using Neovolve.Configuration.DependencyInjection.Generator;
 
     internal class EmptyClass
     {

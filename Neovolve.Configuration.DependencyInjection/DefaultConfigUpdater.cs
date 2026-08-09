@@ -1,7 +1,7 @@
-﻿namespace Neovolve.Configuration.DependencyInjection;
+namespace Neovolve.Configuration.DependencyInjection;
 
 using Microsoft.Extensions.Logging;
-using Neovolve.Configuration.DependencyInjection.Generated;
+using Neovolve.Configuration.DependencyInjection.Generator;
 
 /// <summary>
 ///     The <see cref="DefaultConfigUpdater" />
@@ -10,14 +10,17 @@ using Neovolve.Configuration.DependencyInjection.Generated;
 /// </summary>
 internal partial class DefaultConfigUpdater : IConfigUpdater
 {
+    private readonly IConfigChangeReporterRegistry _registry;
     private readonly IConfigureWithOptions _options;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="DefaultConfigUpdater" /> class.
     /// </summary>
+    /// <param name="registry">The registry of custom change reporters.</param>
     /// <param name="options">The options for updating configuration values.</param>
-    public DefaultConfigUpdater(IConfigureWithOptions options)
+    public DefaultConfigUpdater(IConfigChangeReporterRegistry registry, IConfigureWithOptions options)
     {
+        _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
@@ -46,7 +49,7 @@ internal partial class DefaultConfigUpdater : IConfigUpdater
 
         // The context carries the logging policy for this single update. The generated applier copies each writable
         // property directly and reports changes, read only properties and copy failures back through the context.
-        var context = new ConfigUpdateContext(targetType, logger, _options);
+        var context = new ConfigChangeTracker(_registry, _options, targetType, logger);
 
         // The IOptionsMonitor<T>.OnChange event gets triggered twice on a change notification for file based
         // configuration. The applier only reports a change the first time a value actually differs, so logging stays

@@ -1,4 +1,4 @@
-namespace Neovolve.Configuration.DependencyInjection.Generated
+namespace Neovolve.Configuration.DependencyInjection.Generator
 {
     using System;
 

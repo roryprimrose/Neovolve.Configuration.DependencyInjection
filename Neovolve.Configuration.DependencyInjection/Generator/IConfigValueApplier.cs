@@ -1,4 +1,4 @@
-namespace Neovolve.Configuration.DependencyInjection.Generated
+namespace Neovolve.Configuration.DependencyInjection.Generator
 {
     using System.ComponentModel;
 
@@ -22,8 +22,8 @@ namespace Neovolve.Configuration.DependencyInjection.Generated
         /// </summary>
         /// <param name="injected">The configuration instance that has been injected into other services.</param>
         /// <param name="updated">The configuration instance holding the updated values.</param>
-        /// <param name="context">The context used to report changes, read only properties and copy failures.</param>
+        /// <param name="changeTracker">The change tracker used to report changes, read only properties and copy failures.</param>
         /// <returns><c>true</c> if any value change was logged; otherwise <c>false</c>.</returns>
-        bool Apply(T injected, T updated, IConfigUpdateContext context);
+        bool Apply(T injected, T updated, IConfigChangeTracker changeTracker);
     }
 }

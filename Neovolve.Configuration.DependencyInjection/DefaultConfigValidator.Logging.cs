@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 internal partial class DefaultConfigValidator
 {
     [LoggerMessage(EventId = 5002,
-        EventName = "Neovolve.Configuration.DependencyInjection.IConfigValidator:ValidationFailed",
+        EventName = LogEventNames.Prefix + ":ValidationFailed",
         Level = LogLevel.Error,
         Message = "Configuration reload for {TargetType} was rejected because validation failed: {Failures}")]
     static partial void LogValidationFailed(ILogger logger, Type targetType, string failures);

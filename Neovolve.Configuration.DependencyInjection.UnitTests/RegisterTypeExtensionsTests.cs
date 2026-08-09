@@ -155,6 +155,7 @@
 
             services.AddSingleton<IConfigureWithOptions>(options);
             services.AddSingleton<IOptionsMonitor<SimpleType>>(monitor);
+            services.AddSingleton<IConfigChangeReporterRegistry, ConfigChangeReporterRegistry>();
             services.AddTransient<IConfigUpdater, DefaultConfigUpdater>();
             services.RegisterConfigType<SimpleType>(section);
 

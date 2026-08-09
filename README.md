@@ -1,4 +1,4 @@
-﻿# Introduction
+# Introduction
 
 The **Neovolve.Configuration.DependencyInjection** NuGet package provides `IHostApplicationBuilder`, `IHostBuilder` and `IServiceCollection` extension methods for registering strong typed configuration bindings as services. It supports registration of nested configuration types and hot reload support.
 
@@ -16,6 +16,8 @@ The **Neovolve.Configuration.DependencyInjection** NuGet package provides `IHost
   - [Fail on start](#fail-on-start)
   - [Validation on hot reload](#validation-on-hot-reload)
 - [Options](#options)
+- [Log event IDs and names](#log-event-ids-and-names)
+- [Custom change reporters](#custom-change-reporters)
 - [Source generator](#source-generator)
   - [Excluding properties and types](#excluding-properties-and-types)
 - [Recommendations](#recommendations)
@@ -244,7 +246,52 @@ var builder = Host.CreateDefaultBuilder()
     });
 ```
 
+# Log event IDs and names
+All log events use the `Neovolve.Configuration.DependencyInjection` namespace as the event name prefix. The event name follows the pattern `Neovolve.Configuration.DependencyInjection:{Suffix}`.
+
+| Event ID | Event Name Suffix | Level | Description |
+|-|-|-|-|
+| 5000 | `PropertyUpdated` | Configurable (`LogPropertyChangeLevel`) | A property value changed during hot reload. |
+| 5001 | `ConfigUpdated` | Information | A configuration type completed hot reload (at least one property changed). |
+| 5002 | `UpdateFailed` | Error | Copying a property value failed with an exception. |
+| 5002 | `ValidationFailed` | Error | A reload was rejected because validation failed. |
+| 5003 | `UpdateDenied` | Configurable (`LogReadOnlyPropertyLevel`) | A read-only property was encountered during hot reload. |
+| 5004 | `LogFailure` | Warning | Formatting or logging a change failed (library bug — please report). |
+
 To exclude a property or type from the configuration graph, see [Excluding properties and types](#excluding-properties-and-types).
+
+# Custom change reporters
+The default change logging uses `ToString()` to format old and new values. For scenarios that need custom formatting — such as redacting sensitive values, formatting domain types, or suppressing changes entirely — implement `IConfigChangeReporter<T>` and register it with the service collection.
+
+```csharp
+public class ConnectionStringReporter : IConfigChangeReporter<string>
+{
+    public ChangeReporting Report(string propertyPath, string previousValue, string updatedValue,
+        IConfigChangeWriter writer)
+    {
+        if (propertyPath.Contains("ConnectionString", StringComparison.OrdinalIgnoreCase))
+        {
+            writer.LogChange(propertyPath, "***", "***");
+            return ChangeReporting.Handled;
+        }
+
+        return ChangeReporting.UseDefault;
+    }
+}
+
+// Register in DI — the reporter can inject its own dependencies via the constructor.
+builder.Services.AddConfigChangeReporter<string, ConnectionStringReporter>();
+builder.Services.ConfigureWith<AppConfig>(builder.Configuration);
+```
+
+The `Report` method receives:
+- `propertyPath` — the property name (e.g. `"ConnectionString"` or `"ApiKey"`).
+- `previousValue` / `updatedValue` — the strongly typed previous and new values.
+- `writer` — an `IConfigChangeWriter` used to emit the formatted log entry via `LogChange(propertyPath, previousFormatted, updatedFormatted)`.
+
+Return `ChangeReporting.Handled` to indicate the change was handled (the log entry was emitted or intentionally suppressed). Return `ChangeReporting.UseDefault` to fall through to the default `ToString()`-based formatting.
+
+Multiple reporters can be registered for different types. Each reporter is matched by the compile-time property type, so a reporter registered for `string` handles all `string` properties, and a reporter for `TimeSpan` handles all `TimeSpan` properties. Because reporters are resolved from DI, they can inject their own dependencies (e.g. `ILogger`, a secrets vault client, or other configuration).
 
 # Source generator
 This package includes a Roslyn source generator that runs in the project that calls `ConfigureWith<T>`. At compile time it walks the configuration type graph from each `ConfigureWith<T>` root and emits the registration code plus a strongly typed value applier for each configuration type. Each applier assigns the updated property values directly onto the injected instance, so the library binds and hot reloads configuration without runtime reflection and without boxing value type properties on the update path. The generator ships with the package and requires no configuration.

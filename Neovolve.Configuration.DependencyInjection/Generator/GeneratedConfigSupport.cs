@@ -1,7 +1,7 @@
 // The registration helpers are invoked from generated code, so this facade lives in the Generated namespace
 // and wraps the internal registration extensions to keep the real registration logic internal.
 
-namespace Neovolve.Configuration.DependencyInjection.Generated
+namespace Neovolve.Configuration.DependencyInjection.Generator
 {
     using System.ComponentModel;
     using Microsoft.Extensions.Configuration;

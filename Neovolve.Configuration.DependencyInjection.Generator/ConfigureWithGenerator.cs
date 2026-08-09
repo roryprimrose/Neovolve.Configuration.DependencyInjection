@@ -20,7 +20,7 @@ public sealed class ConfigureWithGenerator : IIncrementalGenerator
     private const string LibraryAssemblyName = "Neovolve.Configuration.DependencyInjection";
 
     private const string GenerateAccessorsAttributeName =
-        "Neovolve.Configuration.DependencyInjection.Generated.GenerateConfigAccessorsAttribute";
+        "Neovolve.Configuration.DependencyInjection.Generator.GenerateConfigAccessorsAttribute";
 
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)

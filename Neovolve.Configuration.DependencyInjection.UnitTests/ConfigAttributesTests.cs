@@ -1,7 +1,7 @@
 namespace Neovolve.Configuration.DependencyInjection.UnitTests;
 
 using FluentAssertions;
-using Neovolve.Configuration.DependencyInjection.Generated;
+using Neovolve.Configuration.DependencyInjection.Generator;
 using Xunit;
 
 public class ConfigAttributesTests

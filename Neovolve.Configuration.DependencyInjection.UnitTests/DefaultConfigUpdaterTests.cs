@@ -3,6 +3,7 @@
 namespace Neovolve.Configuration.DependencyInjection.UnitTests
 {
     using FluentAssertions;
+    using Microsoft.Extensions.DependencyInjection;
     using Microsoft.Extensions.Logging;
     using ModelBuilder;
     using Neovolve.Configuration.DependencyInjection.UnitTests.Models;
@@ -14,12 +15,24 @@ namespace Neovolve.Configuration.DependencyInjection.UnitTests
         public DefaultConfigUpdaterTests(ITestOutputHelper output) : base(
             output.BuildLoggerFor<DefaultConfigUpdater>(LogLevel.Trace))
         {
+            var emptyProvider = new ServiceCollection().BuildServiceProvider();
+            Use<IConfigChangeReporterRegistry>(new ConfigChangeReporterRegistry(emptyProvider));
         }
 
         [Fact]
         public void ThrowsExceptionWithNullOptions()
         {
-            var action = () => new DefaultConfigUpdater(null!);
+            var registry = Substitute.For<IConfigChangeReporterRegistry>();
+
+            var action = () => new DefaultConfigUpdater(registry, null!);
+
+            action.Should().Throw<ArgumentNullException>();
+        }
+
+        [Fact]
+        public void ThrowsExceptionWithNullRegistry()
+        {
+            var action = () => new DefaultConfigUpdater(null!, new ConfigureWithOptions());
 
             action.Should().Throw<ArgumentNullException>();
         }

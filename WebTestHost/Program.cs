@@ -7,6 +7,7 @@ public class Program
         var builder = WebApplication.CreateBuilder(args);
 
         // Add services to the container.
+        builder.Services.AddConfigChangeReporter<string, RedactingStringReporter>();
         builder.Host.ConfigureWith<RootConfig>();
 
         builder.Services.AddControllers();

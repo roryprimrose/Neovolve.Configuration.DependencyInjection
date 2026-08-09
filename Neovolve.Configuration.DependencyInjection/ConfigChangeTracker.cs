@@ -1,4 +1,4 @@
-namespace Neovolve.Configuration.DependencyInjection.Generated
+namespace Neovolve.Configuration.DependencyInjection
 {
     using System;
     using System.Collections;
@@ -6,37 +6,31 @@ namespace Neovolve.Configuration.DependencyInjection.Generated
     using Microsoft.Extensions.Logging;
 
     /// <summary>
-    ///     The <see cref="ConfigUpdateContext" /> class is the default <see cref="IConfigUpdateContext" /> used by
+    ///     The <see cref="ConfigChangeTracker" /> class is the default <see cref="IConfigChangeTracker" /> used by
     ///     <see cref="DefaultConfigUpdater" /> to detect and log configuration changes while a generated
-    ///     <see cref="IConfigValueApplier{T}" /> applies updated values.
+    ///     <see cref="Generator.IConfigValueApplier{T}" /> applies updated values.
     /// </summary>
-    internal sealed partial class ConfigUpdateContext : IConfigUpdateContext
+    internal sealed partial class ConfigChangeTracker : IConfigChangeTracker, IConfigChangeWriter
     {
-        private const string CopyValuesEventName =
-            "Neovolve.Configuration.DependencyInjection.IConfigUpdater.UpdateConfig";
-
-        private const string ChangeMessagePrefix =
-            "Configuration updated on property {TargetType}.{PropertyPath} ";
-
-        private const string ValueChangeFormat = ChangeMessagePrefix + "from '{OldValue}' to '{NewValue}'";
-
-        private const string CountChangeFormat = ChangeMessagePrefix + "from {OldValue} entries to {NewValue} entries";
-
-        private readonly ILogger? _logger;
+        private readonly IConfigChangeReporterRegistry _registry;
         private readonly IConfigureWithOptions _options;
         private readonly Type _targetType;
+        private readonly ILogger? _logger;
 
         /// <summary>
-        ///     Initializes a new instance of the <see cref="ConfigUpdateContext" /> class.
+        ///     Initializes a new instance of the <see cref="ConfigChangeTracker" /> class.
         /// </summary>
+        /// <param name="registry">The registry of custom change reporters.</param>
+        /// <param name="options">The options that control logging behaviour.</param>
         /// <param name="targetType">The configuration type being updated.</param>
         /// <param name="logger">The optional logger used to record changes.</param>
-        /// <param name="options">The options that control logging behaviour.</param>
-        public ConfigUpdateContext(Type targetType, ILogger? logger, IConfigureWithOptions options)
+        public ConfigChangeTracker(IConfigChangeReporterRegistry registry, IConfigureWithOptions options,
+            Type targetType, ILogger? logger)
         {
+            _registry = registry;
+            _options = options;
             _targetType = targetType;
             _logger = logger;
-            _options = options;
         }
 
         /// <inheritdoc />
@@ -54,7 +48,7 @@ namespace Neovolve.Configuration.DependencyInjection.Generated
                     return false;
                 }
 
-                LogValueChange(propertyPath, Format(previousValue), Format(updatedValue));
+                _registry.Report(propertyPath, previousValue, updatedValue, this);
 
                 return true;
             }
@@ -82,7 +76,7 @@ namespace Neovolve.Configuration.DependencyInjection.Generated
 
                 if (previousCount != updatedCount)
                 {
-                    LogCountChange(propertyPath, previousCount, updatedCount);
+                    LogCountChange(_logger, _options.LogPropertyChangeLevel, _targetType, propertyPath, previousCount, updatedCount);
 
                     return true;
                 }
@@ -102,8 +96,7 @@ namespace Neovolve.Configuration.DependencyInjection.Generated
                         continue;
                     }
 
-                    LogValueChange($"{propertyPath}[{index}]", Format(previousValues[index]),
-                        Format(updatedValues[index]));
+                    LogValueChange(_logger, _options.LogPropertyChangeLevel, _targetType, $"{propertyPath}[{index}]", Format(previousValues[index]), Format(updatedValues[index]));
 
                     changed = true;
                 }
@@ -136,7 +129,7 @@ namespace Neovolve.Configuration.DependencyInjection.Generated
                     return false;
                 }
 
-                LogCountChange(propertyPath, previousCount, updatedCount);
+                LogCountChange(_logger, _options.LogPropertyChangeLevel, _targetType, propertyPath, previousCount, updatedCount);
 
                 return true;
             }
@@ -163,7 +156,7 @@ namespace Neovolve.Configuration.DependencyInjection.Generated
                     return false;
                 }
 
-                LogCountChange(propertyPath, previousCount, updatedCount);
+                LogCountChange(_logger, _options.LogPropertyChangeLevel, _targetType, propertyPath, previousCount, updatedCount);
 
                 return true;
             }
@@ -226,23 +219,6 @@ namespace Neovolve.Configuration.DependencyInjection.Generated
             return reference == null ? "null" : reference.ToString() ?? "null";
         }
 
-        private void LogCountChange(string propertyPath, int previousCount, int updatedCount)
-        {
-            var eventId = new EventId(5000, CopyValuesEventName + ":PropertyUpdated");
-
-            _logger!.Log(_options.LogPropertyChangeLevel, eventId, CountChangeFormat, _targetType, propertyPath,
-                previousCount, updatedCount);
-        }
-
-        private void LogValueChange(string propertyPath, string previousValue, string updatedValue)
-        {
-            var eventId = new EventId(5000, CopyValuesEventName + ":PropertyUpdated");
-
-            // A custom log format is required here, so the logging source generator is not used.
-            _logger!.Log(_options.LogPropertyChangeLevel, eventId, ValueChangeFormat, _targetType, propertyPath,
-                previousValue, updatedValue);
-        }
-
         /// <inheritdoc />
         public bool IsChangeLoggingEnabled
         {
@@ -259,5 +235,16 @@ namespace Neovolve.Configuration.DependencyInjection.Generated
 
         /// <inheritdoc />
         public bool LogNestedChanges => _options.NestedChangeLogging == NestedChangeLogging.Deep;
+
+        /// <inheritdoc />
+        public void LogChange(string propertyPath, string previousFormatted, string updatedFormatted)
+        {
+            if (_logger == null)
+            {
+                return;
+            }
+
+            LogValueChange(_logger, _options.LogPropertyChangeLevel, _targetType, propertyPath, previousFormatted, updatedFormatted);
+        }
     }
 }

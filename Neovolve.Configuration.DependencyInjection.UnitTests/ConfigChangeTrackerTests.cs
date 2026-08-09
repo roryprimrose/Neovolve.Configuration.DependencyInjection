@@ -4,15 +4,15 @@ using System;
 using System.Collections.ObjectModel;
 using FluentAssertions;
 using Neovolve.Configuration.DependencyInjection;
-using Neovolve.Configuration.DependencyInjection.Generated;
+using Neovolve.Configuration.DependencyInjection.Generator;
 using Neovolve.Logging.Xunit;
 using Xunit;
 
-public class ConfigUpdateContextTests
+public class ConfigChangeTrackerTests
 {
     private readonly ITestOutputHelper _output;
 
-    public ConfigUpdateContextTests(ITestOutputHelper output)
+    public ConfigChangeTrackerTests(ITestOutputHelper output)
     {
         _output = output;
     }
@@ -20,7 +20,7 @@ public class ConfigUpdateContextTests
     [Fact]
     public void IsChangeLoggingEnabledReturnsFalseWhenNoLogger()
     {
-        var sut = new ConfigUpdateContext(typeof(string), null, new ConfigureWithOptions());
+        var sut = new ConfigChangeTracker(EmptyRegistry(), new ConfigureWithOptions(), typeof(string), null);
 
         sut.IsChangeLoggingEnabled.Should().BeFalse();
     }
@@ -28,7 +28,7 @@ public class ConfigUpdateContextTests
     [Fact]
     public void IsChangeLoggingEnabledReturnsTrueWithLogger()
     {
-        var sut = new ConfigUpdateContext(typeof(string), Logger(), new ConfigureWithOptions());
+        var sut = new ConfigChangeTracker(EmptyRegistry(), new ConfigureWithOptions(), typeof(string), Logger());
 
         sut.IsChangeLoggingEnabled.Should().BeTrue();
     }
@@ -40,7 +40,7 @@ public class ConfigUpdateContextTests
     {
         var options = new ConfigureWithOptions { NestedChangeLogging = mode };
 
-        var sut = new ConfigUpdateContext(typeof(string), Logger(), options);
+        var sut = new ConfigChangeTracker(EmptyRegistry(), options, typeof(string), Logger());
 
         sut.LogNestedChanges.Should().Be(expected);
     }
@@ -48,7 +48,7 @@ public class ConfigUpdateContextTests
     [Fact]
     public void ReportCountReturnsTrueWhenCountChanges()
     {
-        var sut = new ConfigUpdateContext(typeof(string), Logger(), new ConfigureWithOptions());
+        var sut = new ConfigChangeTracker(EmptyRegistry(), new ConfigureWithOptions(), typeof(string), Logger());
 
         var previous = new Collection<string> { "a" };
         var updated = new Collection<string> { "a", "b" };
@@ -61,7 +61,7 @@ public class ConfigUpdateContextTests
     [InlineData(1, 2, true)]
     public void ReportValueReturnsWhetherValueChanged(int previous, int updated, bool expected)
     {
-        var sut = new ConfigUpdateContext(typeof(string), Logger(), new ConfigureWithOptions());
+        var sut = new ConfigChangeTracker(EmptyRegistry(), new ConfigureWithOptions(), typeof(string), Logger());
 
         sut.ReportValue("Name", previous, updated).Should().Be(expected);
     }
@@ -69,7 +69,7 @@ public class ConfigUpdateContextTests
     [Fact]
     public void ReportValuesReturnsTrueWhenElementChanges()
     {
-        var sut = new ConfigUpdateContext(typeof(string), Logger(), new ConfigureWithOptions());
+        var sut = new ConfigChangeTracker(EmptyRegistry(), new ConfigureWithOptions(), typeof(string), Logger());
 
         sut.ReportValues("Items", new[] { "a" }, new[] { "b" }).Should().BeTrue();
     }
@@ -79,7 +79,7 @@ public class ConfigUpdateContextTests
     {
         var options = new ConfigureWithOptions { LogReadOnlyPropertyType = LogReadOnlyPropertyType.None };
 
-        var sut = new ConfigUpdateContext(typeof(string), Logger(), options);
+        var sut = new ConfigChangeTracker(EmptyRegistry(), options, typeof(string), Logger());
 
         var action = () => sut.ReportReadOnly("Name", true);
 
@@ -91,7 +91,7 @@ public class ConfigUpdateContextTests
     {
         var options = new ConfigureWithOptions { LogReadOnlyPropertyType = LogReadOnlyPropertyType.All };
 
-        var sut = new ConfigUpdateContext(typeof(string), Logger(), options);
+        var sut = new ConfigChangeTracker(EmptyRegistry(), options, typeof(string), Logger());
 
         var action = () => sut.ReportReadOnly("Name", false);
 
@@ -101,7 +101,7 @@ public class ConfigUpdateContextTests
     [Fact]
     public void ReportCopyFailureDoesNotThrow()
     {
-        var sut = new ConfigUpdateContext(typeof(string), Logger(), new ConfigureWithOptions());
+        var sut = new ConfigChangeTracker(EmptyRegistry(), new ConfigureWithOptions(), typeof(string), Logger());
 
         var action = () => sut.ReportCopyFailure("Name", new InvalidOperationException());
 
@@ -111,7 +111,7 @@ public class ConfigUpdateContextTests
     [Fact]
     public void ReportCountReturnsFalseWhenUnchanged()
     {
-        var sut = new ConfigUpdateContext(typeof(string), Logger(), new ConfigureWithOptions());
+        var sut = new ConfigChangeTracker(EmptyRegistry(), new ConfigureWithOptions(), typeof(string), Logger());
 
         var previous = new Collection<string> { "a" };
         var updated = new Collection<string> { "b" };
@@ -122,7 +122,7 @@ public class ConfigUpdateContextTests
     [Fact]
     public void ReportCountIntReturnsTrueWhenCountChanges()
     {
-        var sut = new ConfigUpdateContext(typeof(string), Logger(), new ConfigureWithOptions());
+        var sut = new ConfigChangeTracker(EmptyRegistry(), new ConfigureWithOptions(), typeof(string), Logger());
 
         sut.ReportCount("Items", 1, 2).Should().BeTrue();
     }
@@ -130,7 +130,7 @@ public class ConfigUpdateContextTests
     [Fact]
     public void ReportCountIntReturnsFalseWhenCountUnchanged()
     {
-        var sut = new ConfigUpdateContext(typeof(string), Logger(), new ConfigureWithOptions());
+        var sut = new ConfigChangeTracker(EmptyRegistry(), new ConfigureWithOptions(), typeof(string), Logger());
 
         sut.ReportCount("Items", 3, 3).Should().BeFalse();
     }
@@ -138,7 +138,7 @@ public class ConfigUpdateContextTests
     [Fact]
     public void ReportCountIntReturnsFalseWhenNoLogger()
     {
-        var sut = new ConfigUpdateContext(typeof(string), null, new ConfigureWithOptions());
+        var sut = new ConfigChangeTracker(EmptyRegistry(), new ConfigureWithOptions(), typeof(string), null);
 
         sut.ReportCount("Items", 1, 2).Should().BeFalse();
     }
@@ -146,5 +146,14 @@ public class ConfigUpdateContextTests
     private ICacheLogger Logger()
     {
         return _output.BuildLogger();
+    }
+
+    private static IConfigChangeReporterRegistry EmptyRegistry()
+    {
+        var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
+        var provider = Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions
+            .BuildServiceProvider(services);
+
+        return new ConfigChangeReporterRegistry(provider);
     }
 }

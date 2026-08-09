@@ -3,7 +3,7 @@
 // walks each type's graph, so child types (for example the children of NestedType and NestedRecords) are
 // covered automatically.
 
-using Neovolve.Configuration.DependencyInjection.Generated;
+using Neovolve.Configuration.DependencyInjection.Generator;
 using Neovolve.Configuration.DependencyInjection.UnitTests.Models;
 
 [assembly: GenerateConfigAccessors(

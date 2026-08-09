@@ -54,6 +54,7 @@ public class ServiceCollectionExtensionsTests
 
         provider.GetService<IConfigUpdater>().Should().NotBeNull();
         provider.GetService<IConfigureWithOptions>().Should().NotBeNull();
+        provider.GetService<IConfigChangeReporterRegistry>().Should().NotBeNull();
     }
 
     [Fact]

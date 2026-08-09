@@ -7,9 +7,7 @@ using Microsoft.Extensions.Logging;
 
 internal partial class DefaultConfigUpdater
 {
-    private const string CopyValuesEventName = "Neovolve.Configuration.DependencyInjection.IConfigUpdater.UpdateConfig";
-
-    [LoggerMessage(EventId = 5001, EventName = CopyValuesEventName + ":ConfigUpdated", Level = LogLevel.Information,
+    [LoggerMessage(EventId = 5001, EventName = LogEventNames.Prefix + ":ConfigUpdated", Level = LogLevel.Information,
         Message = "Configuration updated on {TargetType}")]
     static partial void LogConfigChanged(ILogger logger, Type targetType);
 }

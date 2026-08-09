@@ -1,4 +1,4 @@
-namespace Neovolve.Configuration.DependencyInjection.Generated
+namespace Neovolve.Configuration.DependencyInjection.Generator
 {
     /// <summary>
     ///     The <see cref="GenerateConfigAccessorsAttribute" /> attribute requests that the source generator emit strongly

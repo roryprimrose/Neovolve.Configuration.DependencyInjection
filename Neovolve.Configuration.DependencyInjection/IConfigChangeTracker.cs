@@ -1,4 +1,4 @@
-namespace Neovolve.Configuration.DependencyInjection.Generated
+namespace Neovolve.Configuration.DependencyInjection
 {
     using System;
     using System.Collections;
@@ -6,8 +6,8 @@ namespace Neovolve.Configuration.DependencyInjection.Generated
     using System.ComponentModel;
 
     /// <summary>
-    ///     The <see cref="IConfigUpdateContext" /> interface defines the operations a generated
-    ///     <see cref="IConfigValueApplier{T}" /> uses to report configuration changes, read only properties and copy
+    ///     The <see cref="IConfigChangeTracker" /> interface defines the operations a generated
+    ///     <see cref="Generator.IConfigValueApplier{T}" /> uses to report configuration changes, read only properties and copy
     ///     failures while applying updated configuration values.
     /// </summary>
     /// <remarks>
@@ -17,7 +17,7 @@ namespace Neovolve.Configuration.DependencyInjection.Generated
     ///     and is not intended to be used directly from application code.
     /// </remarks>
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public interface IConfigUpdateContext
+    public interface IConfigChangeTracker
     {
         /// <summary>
         ///     Gets a value indicating whether change logging is enabled for this update.

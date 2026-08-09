@@ -104,7 +104,7 @@ internal sealed class GeneratorTestHarness
         AddReference(references, seenPaths,
             typeof(Microsoft.Extensions.DependencyInjection.IServiceCollection).Assembly.Location);
         AddReference(references, seenPaths,
-            typeof(Configuration.DependencyInjection.Generated.GeneratedConfigRegistry).Assembly.Location);
+            typeof(Configuration.DependencyInjection.Generator.GeneratedConfigRegistry).Assembly.Location);
 
         return references.ToImmutableArray();
     }

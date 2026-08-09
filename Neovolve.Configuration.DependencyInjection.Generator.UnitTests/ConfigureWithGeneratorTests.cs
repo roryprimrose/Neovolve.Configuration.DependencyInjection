@@ -1,7 +1,7 @@
 namespace Neovolve.Configuration.DependencyInjection.Generator.UnitTests;
 
 using FluentAssertions;
-using Neovolve.Configuration.DependencyInjection.Generated;
+using Neovolve.Configuration.DependencyInjection.Generator;
 using Xunit;
 
 public class ConfigureWithGeneratorTests
@@ -147,13 +147,13 @@ namespace Sample
         var generated = harness.GeneratedSources[0];
 
         // Scalar value -> ReportValue.
-        generated.Should().Contain("context.ReportValue(\"Count\", previous, current)");
+        generated.Should().Contain("changeTracker.ReportValue(\"Count\", previous, current)");
 
         // Collection of scalars -> ReportValues (count or per-element diffs).
-        generated.Should().Contain("context.ReportValues(\"Names\", previous, current)");
+        generated.Should().Contain("changeTracker.ReportValues(\"Names\", previous, current)");
 
         // Collection of complex elements -> ReportCount (count only, no per-element noise).
-        generated.Should().Contain("context.ReportCount(\"Items\", previous, current)");
+        generated.Should().Contain("changeTracker.ReportCount(\"Items\", previous, current)");
 
         // A report-only reporter is generated for the complex element type and used for per-element deep logging.
         generated.Should().Contain("internal static class global__Sample_ChildItem_Reporter");
@@ -161,9 +161,9 @@ namespace Sample
 
         // Child configuration type -> assigned but not logged here in summary (logged by its own applier).
         generated.Should().Contain("injected.Child = current;");
-        generated.Should().NotContain("context.ReportValue(\"Child\"");
-        generated.Should().NotContain("context.ReportValues(\"Child\"");
-        generated.Should().NotContain("context.ReportCount(\"Child\"");
+        generated.Should().NotContain("changeTracker.ReportValue(\"Child\"");
+        generated.Should().NotContain("changeTracker.ReportValues(\"Child\"");
+        generated.Should().NotContain("changeTracker.ReportCount(\"Child\"");
 
         // In deep mode the child is walked via its reporter.
         generated.Should().Contain("global__Sample_ChildConfig_Reporter.Report(\"Child\"");
@@ -179,15 +179,15 @@ namespace Sample
         var generated = harness.GeneratedSources[0];
 
         // Scalar dictionary -> ReportCount for count, then per-key ReportValue in deep mode.
-        generated.Should().Contain("context.ReportCount(\"Tags\", previous?.Count ?? 0, current?.Count ?? 0)");
-        generated.Should().Contain("context.ReportValue(\"Tags[\" + kvp.Key + \"]\", kvp.Value, currentValue)");
+        generated.Should().Contain("changeTracker.ReportCount(\"Tags\", previous?.Count ?? 0, current?.Count ?? 0)");
+        generated.Should().Contain("changeTracker.ReportValue(\"Tags[\" + kvp.Key + \"]\", kvp.Value, currentValue)");
 
         // Another scalar dictionary (int values).
-        generated.Should().Contain("context.ReportCount(\"Ports\", previous?.Count ?? 0, current?.Count ?? 0)");
-        generated.Should().Contain("context.ReportValue(\"Ports[\" + kvp.Key + \"]\", kvp.Value, currentValue)");
+        generated.Should().Contain("changeTracker.ReportCount(\"Ports\", previous?.Count ?? 0, current?.Count ?? 0)");
+        generated.Should().Contain("changeTracker.ReportValue(\"Ports[\" + kvp.Key + \"]\", kvp.Value, currentValue)");
 
         // Complex dictionary -> ReportCount for count, then per-key reporter walk in deep mode.
-        generated.Should().Contain("context.ReportCount(\"Endpoints\", previous?.Count ?? 0, current?.Count ?? 0)");
+        generated.Should().Contain("changeTracker.ReportCount(\"Endpoints\", previous?.Count ?? 0, current?.Count ?? 0)");
         generated.Should().Contain("global__Sample_EndpointConfig_Reporter.Report(\"Endpoints[\" + kvp.Key + \"]\"");
     }
 
@@ -217,7 +217,7 @@ namespace Sample
         var generated = harness.GeneratedSources[0];
 
         // The computed Timeout property is read only, so the applier reports it rather than copying it.
-        generated.Should().Contain("context.ReportReadOnly(\"Timeout\", true);");
+        generated.Should().Contain("changeTracker.ReportReadOnly(\"Timeout\", true);");
     }
 
     [Fact]
@@ -344,7 +344,7 @@ namespace Sample
         const string source = @"
 namespace Sample
 {
-    using Neovolve.Configuration.DependencyInjection.Generated;
+    using Neovolve.Configuration.DependencyInjection.Generator;
 
     [GenerateConfigAccessors]
     public sealed class StandaloneConfig
@@ -372,7 +372,7 @@ namespace Sample
     public void GeneratesAccessorsForAssemblyLevelClosedGenericType()
     {
         const string source = @"
-using Neovolve.Configuration.DependencyInjection.Generated;
+using Neovolve.Configuration.DependencyInjection.Generator;
 
 [assembly: GenerateConfigAccessors(typeof(Sample.ReadOnlyHolder<string>))]
 
@@ -396,7 +396,7 @@ namespace Sample
         var generated = harness.GeneratedSources[0];
 
         // The Value property is read only, so the applier reports it rather than copying it.
-        generated.Should().Contain("context.ReportReadOnly(\"Value\", true);");
+        generated.Should().Contain("changeTracker.ReportReadOnly(\"Value\", true);");
 
         var assembly = harness.EmitAndLoad();
 
@@ -665,7 +665,7 @@ namespace Sample
 namespace Sample
 {
     using Microsoft.Extensions.Hosting;
-    using Neovolve.Configuration.DependencyInjection.Generated;
+    using Neovolve.Configuration.DependencyInjection.Generator;
 
     [SkipConfigType]
     public sealed class IgnoredType
@@ -699,7 +699,7 @@ namespace Sample
         var generated = harness.GeneratedSources[0];
 
         // The kept property is still applied.
-        generated.Should().Contain("context.ReportValue(\"Kept\", previous, current)");
+        generated.Should().Contain("changeTracker.ReportValue(\"Kept\", previous, current)");
 
         // The [SkipConfigProperty] property is excluded entirely.
         generated.Should().NotContain("\"Skipped\"");
@@ -713,7 +713,7 @@ namespace Sample
     public void ExcludesTypeMarkedAtAssemblyLevelWithSkipConfigType()
     {
         const string source = @"
-using Neovolve.Configuration.DependencyInjection.Generated;
+using Neovolve.Configuration.DependencyInjection.Generator;
 
 [assembly: SkipConfigType(typeof(Sample.Excluded))]
 
@@ -748,7 +748,7 @@ namespace Sample
 
         var generated = harness.GeneratedSources[0];
 
-        generated.Should().Contain("context.ReportValue(\"Kept\", previous, current)");
+        generated.Should().Contain("changeTracker.ReportValue(\"Kept\", previous, current)");
         generated.Should().NotContain("\"Item\"");
         generated.Should().NotContain("Sample.Excluded");
     }
@@ -757,7 +757,7 @@ namespace Sample
     {
         var applyMethod = applier.GetType().GetMethod("Apply")!;
 
-        applyMethod.Invoke(applier, new[] { injected, updated, new StubConfigUpdateContext() });
+        applyMethod.Invoke(applier, new[] { injected, updated, new StubConfigChangeTracker() });
     }
 
     private static object ResolveApplier(Type configType)
@@ -768,7 +768,7 @@ namespace Sample
         return applier!;
     }
 
-    private sealed class StubConfigUpdateContext : IConfigUpdateContext
+    private sealed class StubConfigChangeTracker : IConfigChangeTracker
     {
         public bool ReportValue<TValue>(string propertyPath, TValue previousValue, TValue updatedValue)
         {
