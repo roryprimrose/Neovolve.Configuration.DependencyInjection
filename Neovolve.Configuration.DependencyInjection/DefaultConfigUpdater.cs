@@ -47,14 +47,14 @@ internal partial class DefaultConfigUpdater : IConfigUpdater
 
         var targetType = typeof(T);
 
-        // The context carries the logging policy for this single update. The generated applier copies each writable
-        // property directly and reports changes, read only properties and copy failures back through the context.
-        var context = new ConfigChangeTracker(_registry, _options, targetType, logger);
+        // The change tracker carries the logging policy for this single update. The generated applier copies each
+        // writable property directly and reports changes, read only properties and copy failures back through it.
+        var changeTracker = new ConfigChangeTracker(_registry, _options, targetType, logger);
 
         // The IOptionsMonitor<T>.OnChange event gets triggered twice on a change notification for file based
         // configuration. The applier only reports a change the first time a value actually differs, so logging stays
         // quiet on the duplicate notification while the values are still copied across.
-        var changesFound = applier!.Apply(injectedConfig, updatedConfig, context);
+        var changesFound = applier!.Apply(injectedConfig, updatedConfig, changeTracker);
 
         if (changesFound
             && logger != null)

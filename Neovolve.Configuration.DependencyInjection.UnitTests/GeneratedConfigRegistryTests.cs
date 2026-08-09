@@ -94,7 +94,7 @@ public class GeneratedConfigRegistryTests
 
     private sealed class TargetApplier : IConfigValueApplier<Target>
     {
-        public bool Apply(Target injected, Target updated, IConfigChangeTracker context)
+        public bool Apply(Target injected, Target updated, IConfigChangeTracker changeTracker)
         {
             return false;
         }
