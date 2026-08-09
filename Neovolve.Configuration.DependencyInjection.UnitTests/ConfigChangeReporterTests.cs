@@ -232,6 +232,28 @@ public class ConfigChangeReporterTests
         return new ConfigChangeReporterRegistry(services.BuildServiceProvider());
     }
 
+    [Fact]
+    public void ReporterWithConstructorDependenciesIsResolvedFromDI()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IDependency, FakeDependency>();
+        services.AddConfigChangeReporter<string, DependencyInjectedReporter>();
+        services.AddSingleton<IConfigureWithOptions>(new ConfigureWithOptions());
+        services.AddSingleton<IConfigChangeReporterRegistry, ConfigChangeReporterRegistry>();
+        services.AddTransient<IConfigUpdater, DefaultConfigUpdater>();
+
+        var provider = services.BuildServiceProvider();
+        var updater = provider.GetRequiredService<IConfigUpdater>();
+
+        var injected = new SimpleType { First = "old" };
+        var updated = new SimpleType { First = "new" };
+
+        updater.UpdateConfig(injected, updated, null, Logger());
+
+        var dep = provider.GetRequiredService<IDependency>() as FakeDependency;
+        dep!.WasCalled.Should().BeTrue();
+    }
+
     private ICacheLogger Logger()
     {
         return _output.BuildLogger();
@@ -243,6 +265,34 @@ public class ConfigChangeReporterTests
             IConfigChangeWriter context)
         {
             context.LogChange(propertyPath, "***", "***");
+            return ChangeReporting.Handled;
+        }
+    }
+
+    internal interface IDependency
+    {
+        bool WasCalled { get; }
+    }
+
+    private sealed class FakeDependency : IDependency
+    {
+        public bool WasCalled { get; set; }
+    }
+
+    private sealed class DependencyInjectedReporter : IConfigChangeReporter<string>
+    {
+        private readonly IDependency _dep;
+
+        public DependencyInjectedReporter(IDependency dep)
+        {
+            _dep = dep;
+        }
+
+        public ChangeReporting Report(string propertyPath, string previousValue, string updatedValue,
+            IConfigChangeWriter writer)
+        {
+            ((FakeDependency)_dep).WasCalled = true;
+            writer.LogChange(propertyPath, "dep-handled", "dep-handled");
             return ChangeReporting.Handled;
         }
     }

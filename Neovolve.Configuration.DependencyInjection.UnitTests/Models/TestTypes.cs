@@ -121,4 +121,13 @@ namespace Neovolve.Configuration.DependencyInjection.UnitTests.Models
     {
         public Dictionary<string, DeepItem> Endpoints { get; set; } = new();
     }
+
+    /// <summary>
+    ///     A type that is deliberately NOT listed in [GenerateConfigAccessors] so it has no generated registrar.
+    ///     Used to test the InvalidOperationException path in ConfigureWith.
+    /// </summary>
+    internal class TypeWithNoRegistrar
+    {
+        public string Name { get; set; } = string.Empty;
+    }
 }

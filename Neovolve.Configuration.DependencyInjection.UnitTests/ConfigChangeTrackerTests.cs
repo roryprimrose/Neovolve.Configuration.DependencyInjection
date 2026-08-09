@@ -2,7 +2,9 @@ namespace Neovolve.Configuration.DependencyInjection.UnitTests;
 
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
 using Neovolve.Configuration.DependencyInjection;
 using Neovolve.Configuration.DependencyInjection.Generator;
 using Neovolve.Logging.Xunit;
@@ -141,6 +143,57 @@ public class ConfigChangeTrackerTests
         var sut = new ConfigChangeTracker(EmptyRegistry(), new ConfigureWithOptions(), typeof(string), null);
 
         sut.ReportCount("Items", 1, 2).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ReportReadOnlyLogsOnceWhenAllAndValueType()
+    {
+        var options = new ConfigureWithOptions
+        {
+            LogReadOnlyPropertyType = LogReadOnlyPropertyType.All,
+            LogReadOnlyPropertyLevel = LogLevel.Warning
+        };
+
+        var logger = Logger();
+        var sut = new ConfigChangeTracker(EmptyRegistry(), options, typeof(string), logger);
+
+        sut.ReportReadOnly("Timeout", true);
+
+        logger.Entries.Where(x => x.EventId.Id == 5003).Should().HaveCount(1);
+    }
+
+    [Fact]
+    public void ReportReadOnlyLogsWhenValueTypesOnlyAndIsValueType()
+    {
+        var options = new ConfigureWithOptions
+        {
+            LogReadOnlyPropertyType = LogReadOnlyPropertyType.ValueTypesOnly,
+            LogReadOnlyPropertyLevel = LogLevel.Warning
+        };
+
+        var logger = Logger();
+        var sut = new ConfigChangeTracker(EmptyRegistry(), options, typeof(string), logger);
+
+        sut.ReportReadOnly("Timeout", true);
+
+        logger.Entries.Should().Contain(x => x.EventId.Id == 5003);
+    }
+
+    [Fact]
+    public void ReportReadOnlyDoesNotLogWhenValueTypesOnlyAndIsReferenceType()
+    {
+        var options = new ConfigureWithOptions
+        {
+            LogReadOnlyPropertyType = LogReadOnlyPropertyType.ValueTypesOnly,
+            LogReadOnlyPropertyLevel = LogLevel.Warning
+        };
+
+        var logger = Logger();
+        var sut = new ConfigChangeTracker(EmptyRegistry(), options, typeof(string), logger);
+
+        sut.ReportReadOnly("Child", false);
+
+        logger.Entries.Should().NotContain(x => x.EventId.Id == 5003);
     }
 
     private ICacheLogger Logger()

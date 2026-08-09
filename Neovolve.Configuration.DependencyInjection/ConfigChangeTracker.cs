@@ -196,6 +196,8 @@ namespace Neovolve.Configuration.DependencyInjection
             if (_options.LogReadOnlyPropertyType == LogReadOnlyPropertyType.All)
             {
                 LogConfigCopyDenied(_logger, _options.LogReadOnlyPropertyLevel, _targetType, propertyPath);
+
+                return;
             }
 
             if (isValueType)

@@ -58,5 +58,27 @@
 
             listenerTriggered.Should().BeTrue();
         }
+
+        [Fact]
+        public void OnChangeDisposableStopsNotifications()
+        {
+            var name = Guid.NewGuid().ToString();
+            var expected = Model.Create<SimpleType>();
+            var callCount = 0;
+
+            var source = new WrapperMonitor<SimpleType>(expected);
+
+            var sut = new MonitorProxy<SimpleType, ISimpleType>(source);
+
+            var disposable = sut.OnChange((_, _) => { callCount++; });
+
+            source.UpdateConfig(Model.Create<SimpleType>(), name);
+            callCount.Should().Be(1);
+
+            disposable.Dispose();
+
+            source.UpdateConfig(Model.Create<SimpleType>(), name);
+            callCount.Should().Be(1); // No further notifications after dispose
+        }
     }
 }
