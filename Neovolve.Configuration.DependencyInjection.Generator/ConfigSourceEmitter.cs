@@ -196,9 +196,9 @@ internal static class ConfigSourceEmitter
             builder.AppendLine("                var copied = false;");
             builder.AppendLine("                try");
             builder.AppendLine("                {");
-            builder.Append("                    previous = injected.").Append(property.Name).AppendLine(";");
-            builder.Append("                    current = updated.").Append(property.Name).AppendLine(";");
-            builder.Append("                    injected.").Append(property.Name).AppendLine(" = current;");
+            builder.Append("                    previous = injected.").Append(property.AccessName).AppendLine(";");
+            builder.Append("                    current = updated.").Append(property.AccessName).AppendLine(";");
+            builder.Append("                    injected.").Append(property.AccessName).AppendLine(" = current;");
             builder.AppendLine("                    copied = true;");
             builder.AppendLine("                }");
             builder.AppendLine("                catch (global::System.Exception ex)");
@@ -206,7 +206,7 @@ internal static class ConfigSourceEmitter
             builder.Append("                    changeTracker.ReportCopyFailure(\"").Append(property.Name)
                 .AppendLine("\", ex);");
             builder.AppendLine("                }");
-            builder.AppendLine("                if (copied && changeTracker.LogNestedChanges && changeTracker.IsChangeLoggingEnabled)");
+            builder.AppendLine("                if (copied && changeTracker.LogNestedChanges)");
             builder.AppendLine("                {");
             builder.Append("                    changed |= ").Append(reporter).Append(".Report(\"")
                 .Append(property.Name).AppendLine("\", previous, current, changeTracker);");
@@ -224,16 +224,16 @@ internal static class ConfigSourceEmitter
         builder.AppendLine("                var copied = false;");
         builder.AppendLine("                try");
         builder.AppendLine("                {");
-        builder.Append("                    previous = injected.").Append(property.Name).AppendLine(";");
-        builder.Append("                    current = updated.").Append(property.Name).AppendLine(";");
-        builder.Append("                    injected.").Append(property.Name).AppendLine(" = current;");
+        builder.Append("                    previous = injected.").Append(property.AccessName).AppendLine(";");
+        builder.Append("                    current = updated.").Append(property.AccessName).AppendLine(";");
+        builder.Append("                    injected.").Append(property.AccessName).AppendLine(" = current;");
         builder.AppendLine("                    copied = true;");
         builder.AppendLine("                }");
         builder.AppendLine("                catch (global::System.Exception ex)");
         builder.AppendLine("                {");
         builder.Append("                    changeTracker.ReportCopyFailure(\"").Append(property.Name).AppendLine("\", ex);");
         builder.AppendLine("                }");
-        builder.AppendLine("                if (copied && changeTracker.IsChangeLoggingEnabled)");
+        builder.AppendLine("                if (copied)");
         builder.AppendLine("                {");
 
         if (property.ChangeKind == PropertyChangeKind.ScalarList)
@@ -271,6 +271,19 @@ internal static class ConfigSourceEmitter
             builder.AppendLine("                            {");
             builder.Append("                                changed |= changeTracker.ReportValue(\"")
                 .Append(property.Name).AppendLine("[\" + kvp.Key + \"]\", kvp.Value, currentValue);");
+            builder.AppendLine("                            }");
+            builder.AppendLine("                            else");
+            builder.AppendLine("                            {");
+            builder.Append("                                changed |= changeTracker.ReportValue(\"")
+                .Append(property.Name).AppendLine("[\" + kvp.Key + \"]\", kvp.Value, default);");
+            builder.AppendLine("                            }");
+            builder.AppendLine("                        }");
+            builder.AppendLine("                        foreach (var kvp in current)");
+            builder.AppendLine("                        {");
+            builder.AppendLine("                            if (previous.ContainsKey(kvp.Key) == false)");
+            builder.AppendLine("                            {");
+            builder.Append("                                changed |= changeTracker.ReportValue(\"")
+                .Append(property.Name).AppendLine("[\" + kvp.Key + \"]\", default, kvp.Value);");
             builder.AppendLine("                            }");
             builder.AppendLine("                        }");
             builder.AppendLine("                    }");
@@ -321,9 +334,20 @@ internal static class ConfigSourceEmitter
             .AppendLine(" changeTracker)");
         builder.AppendLine("        {");
         builder.AppendLine("            var changed = false;");
-        builder.AppendLine("            if (previous == null || updated == null)");
+        builder.AppendLine("            if (previous == null && updated == null)");
         builder.AppendLine("            {");
         builder.AppendLine("                return changed;");
+        builder.AppendLine("            }");
+        builder.AppendLine("            if (previous == null || updated == null)");
+        builder.AppendLine("            {");
+        builder.AppendLine("                // The child object appeared or disappeared; report the transition and stop because");
+        builder.AppendLine("                // there is no matching instance to walk for per-property differences.");
+        builder.AppendLine("                changed |= changeTracker.ReportValue(prefix, previous, updated);");
+        builder.AppendLine("                return changed;");
+        builder.AppendLine("            }");
+        builder.AppendLine("            if (changeTracker.TryReportComplex(prefix, previous, updated))");
+        builder.AppendLine("            {");
+        builder.AppendLine("                return true;");
         builder.AppendLine("            }");
         builder.AppendLine("            try");
         builder.AppendLine("            {");
@@ -360,7 +384,7 @@ internal static class ConfigSourceEmitter
             var reporter = ReporterName(property.TypeFullyQualifiedName);
 
             builder.Append("                changed |= ").Append(reporter).Append(".Report(").Append(path)
-                .Append(", previous.").Append(property.Name).Append(", updated.").Append(property.Name)
+                .Append(", previous.").Append(property.AccessName).Append(", updated.").Append(property.AccessName)
                 .AppendLine(", changeTracker);");
 
             return;
@@ -369,7 +393,7 @@ internal static class ConfigSourceEmitter
         if (property.ChangeKind == PropertyChangeKind.ScalarList)
         {
             builder.Append("                changed |= changeTracker.ReportValues(").Append(path).Append(", previous.")
-                .Append(property.Name).Append(", updated.").Append(property.Name).AppendLine(");");
+                .Append(property.AccessName).Append(", updated.").Append(property.AccessName).AppendLine(");");
 
             return;
         }
@@ -379,8 +403,8 @@ internal static class ConfigSourceEmitter
             var reporter = ReporterName(property.ElementTypeFullyQualifiedName!);
 
             builder.AppendLine("                {");
-            builder.Append("                    var nestedPrevious = previous.").Append(property.Name).AppendLine(";");
-            builder.Append("                    var nestedCurrent = updated.").Append(property.Name).AppendLine(";");
+            builder.Append("                    var nestedPrevious = previous.").Append(property.AccessName).AppendLine(";");
+            builder.Append("                    var nestedCurrent = updated.").Append(property.AccessName).AppendLine(";");
             builder.Append("                    changed |= changeTracker.ReportCount(").Append(path)
                 .AppendLine(", nestedPrevious, nestedCurrent);");
             builder.AppendLine(
@@ -400,7 +424,7 @@ internal static class ConfigSourceEmitter
         if (property.ChangeKind == PropertyChangeKind.Countable)
         {
             builder.Append("                changed |= changeTracker.ReportCount(").Append(path).Append(", previous.")
-                .Append(property.Name).Append(", updated.").Append(property.Name).AppendLine(");");
+                .Append(property.AccessName).Append(", updated.").Append(property.AccessName).AppendLine(");");
 
             return;
         }
@@ -408,8 +432,8 @@ internal static class ConfigSourceEmitter
         if (property.ChangeKind == PropertyChangeKind.ScalarDictionary)
         {
             builder.AppendLine("                {");
-            builder.Append("                    var nestedPrevious = previous.").Append(property.Name).AppendLine(";");
-            builder.Append("                    var nestedCurrent = updated.").Append(property.Name).AppendLine(";");
+            builder.Append("                    var nestedPrevious = previous.").Append(property.AccessName).AppendLine(";");
+            builder.Append("                    var nestedCurrent = updated.").Append(property.AccessName).AppendLine(";");
             builder.Append("                    changed |= changeTracker.ReportCount(").Append(path)
                 .AppendLine(", nestedPrevious?.Count ?? 0, nestedCurrent?.Count ?? 0);");
             builder.AppendLine(
@@ -421,6 +445,19 @@ internal static class ConfigSourceEmitter
             builder.AppendLine("                            {");
             builder.Append("                                changed |= changeTracker.ReportValue(").Append(path)
                 .AppendLine(" + \"[\" + kvp.Key + \"]\", kvp.Value, currentValue);");
+            builder.AppendLine("                            }");
+            builder.AppendLine("                            else");
+            builder.AppendLine("                            {");
+            builder.Append("                                changed |= changeTracker.ReportValue(").Append(path)
+                .AppendLine(" + \"[\" + kvp.Key + \"]\", kvp.Value, default);");
+            builder.AppendLine("                            }");
+            builder.AppendLine("                        }");
+            builder.AppendLine("                        foreach (var kvp in nestedCurrent)");
+            builder.AppendLine("                        {");
+            builder.AppendLine("                            if (nestedPrevious.ContainsKey(kvp.Key) == false)");
+            builder.AppendLine("                            {");
+            builder.Append("                                changed |= changeTracker.ReportValue(").Append(path)
+                .AppendLine(" + \"[\" + kvp.Key + \"]\", default, kvp.Value);");
             builder.AppendLine("                            }");
             builder.AppendLine("                        }");
             builder.AppendLine("                    }");
@@ -434,8 +471,8 @@ internal static class ConfigSourceEmitter
             var reporter = ReporterName(property.ElementTypeFullyQualifiedName!);
 
             builder.AppendLine("                {");
-            builder.Append("                    var nestedPrevious = previous.").Append(property.Name).AppendLine(";");
-            builder.Append("                    var nestedCurrent = updated.").Append(property.Name).AppendLine(";");
+            builder.Append("                    var nestedPrevious = previous.").Append(property.AccessName).AppendLine(";");
+            builder.Append("                    var nestedCurrent = updated.").Append(property.AccessName).AppendLine(";");
             builder.Append("                    changed |= changeTracker.ReportCount(").Append(path)
                 .AppendLine(", nestedPrevious?.Count ?? 0, nestedCurrent?.Count ?? 0);");
             builder.AppendLine(
@@ -456,7 +493,7 @@ internal static class ConfigSourceEmitter
         }
 
         builder.Append("                changed |= changeTracker.ReportValue(").Append(path).Append(", previous.")
-            .Append(property.Name).Append(", updated.").Append(property.Name).AppendLine(");");
+            .Append(property.AccessName).Append(", updated.").Append(property.AccessName).AppendLine(");");
     }
 
     private static void EmitApplierRegistration(StringBuilder builder, ConfigTypeModel type)

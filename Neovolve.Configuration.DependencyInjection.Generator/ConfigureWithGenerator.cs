@@ -52,6 +52,19 @@ public sealed class ConfigureWithGenerator : IIncrementalGenerator
 
         context.RegisterSourceOutput(collected, static (productionContext, input) =>
             Execute(productionContext, input.Left.Left, input.Left.Right, input.Right));
+
+        // A separate diagnostic-only pipeline records each ConfigureWith call site with its containing scope so that
+        // more than one root registration within the same scope can be reported. This is kept independent of the
+        // emit pipeline because the emitter deduplicates roots by type and the generator sees every call site across
+        // the whole compilation (where distinct roots in separate methods are legitimate).
+        var callSites = context.SyntaxProvider
+            .CreateSyntaxProvider(
+                static (node, _) => IsCandidateInvocation(node),
+                static (syntaxContext, token) => TransformCallSite(syntaxContext, token))
+            .Where(static site => string.IsNullOrEmpty(site.RootTypeName) == false);
+
+        context.RegisterSourceOutput(callSites.Collect(), static (productionContext, sites) =>
+            ReportMultipleRoots(productionContext, sites));
     }
 
     private static void Execute(
@@ -306,6 +319,93 @@ public sealed class ConfigureWithGenerator : IIncrementalGenerator
         var invocationLocation = LocationInfo.CreateFrom(invocation.GetLocation());
 
         return ConfigGraphWalker.WalkRoot(rootType, context.SemanticModel.Compilation, invocationLocation, token);
+    }
+
+    private static ConfigureWithCallSite TransformCallSite(GeneratorSyntaxContext context, CancellationToken token)
+    {
+        var invocation = (InvocationExpressionSyntax)context.Node;
+
+        if (context.SemanticModel.GetSymbolInfo(invocation, token).Symbol is not IMethodSymbol method)
+        {
+            return default;
+        }
+
+        if (method.Name != ConfigureWithMethodName
+            || method.ContainingAssembly?.Name != LibraryAssemblyName
+            || method.TypeArguments.Length != 1)
+        {
+            return default;
+        }
+
+        if (method.TypeArguments[0] is not INamedTypeSymbol rootType
+            || rootType.TypeKind != TypeKind.Class)
+        {
+            return default;
+        }
+
+        var location = LocationInfo.CreateFrom(invocation.GetLocation());
+
+        if (location == null)
+        {
+            return default;
+        }
+
+        return new ConfigureWithCallSite(ResolveScopeKey(invocation), rootType.ToDisplayString(), location.Value);
+    }
+
+    private static string ResolveScopeKey(InvocationExpressionSyntax invocation)
+    {
+        // Group call sites by the nearest enclosing method (or type, or file for top-level statements) so a single
+        // ConfigureWith call in each of several methods is not treated as multiple roots, while two calls in the same
+        // bootstrap scope are.
+        SyntaxNode? scope = invocation.FirstAncestorOrSelf<BaseMethodDeclarationSyntax>();
+
+        scope ??= invocation.FirstAncestorOrSelf<TypeDeclarationSyntax>();
+
+        if (scope != null)
+        {
+            var span = scope.GetLocation().GetLineSpan();
+
+            return span.Path + "|" + span.StartLinePosition;
+        }
+
+        return invocation.SyntaxTree.FilePath;
+    }
+
+    private static void ReportMultipleRoots(SourceProductionContext context,
+        ImmutableArray<ConfigureWithCallSite> sites)
+    {
+        if (sites.IsDefaultOrEmpty)
+        {
+            return;
+        }
+
+        var byScope = new Dictionary<string, List<ConfigureWithCallSite>>(StringComparer.Ordinal);
+
+        foreach (var site in sites)
+        {
+            if (byScope.TryGetValue(site.ScopeKey, out var scoped) == false)
+            {
+                scoped = new List<ConfigureWithCallSite>();
+                byScope[site.ScopeKey] = scoped;
+            }
+
+            scoped.Add(site);
+        }
+
+        foreach (var scoped in byScope.Values)
+        {
+            if (scoped.Count < 2)
+            {
+                continue;
+            }
+
+            foreach (var site in scoped)
+            {
+                context.ReportDiagnostic(Diagnostic.Create(
+                    DiagnosticDescriptors.MultipleRoots, site.Location.ToLocation(), StripGlobal(site.RootTypeName)));
+            }
+        }
     }
 
     private static EquatableArray<ConfigTypeModel> TransformAttribute(GeneratorAttributeSyntaxContext context,

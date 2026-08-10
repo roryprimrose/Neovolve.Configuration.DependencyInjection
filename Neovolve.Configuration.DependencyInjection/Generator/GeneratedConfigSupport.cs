@@ -1,4 +1,4 @@
-// The registration helpers are invoked from generated code, so this facade lives in the Generated namespace
+// The registration helpers are invoked from generated code, so this facade lives in the Generator namespace
 // and wraps the internal registration extensions to keep the real registration logic internal.
 
 namespace Neovolve.Configuration.DependencyInjection.Generator

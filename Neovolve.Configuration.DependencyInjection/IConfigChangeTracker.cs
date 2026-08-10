@@ -20,19 +20,6 @@ namespace Neovolve.Configuration.DependencyInjection
     public interface IConfigChangeTracker
     {
         /// <summary>
-        ///     Gets a value indicating whether change logging is enabled for this update.
-        /// </summary>
-        /// <returns>
-        ///     <c>true</c> if a logger is available and enabled at the configured property change level; otherwise
-        ///     <c>false</c>.
-        /// </returns>
-        /// <remarks>
-        ///     Generated code checks this before calling any report method so that change detection is skipped entirely when
-        ///     nothing will be logged.
-        /// </remarks>
-        bool IsChangeLoggingEnabled { get; }
-
-        /// <summary>
         ///     Gets a value indicating whether nested property changes should be logged with a full property path.
         /// </summary>
         /// <returns><c>true</c> if nested changes should be logged; otherwise <c>false</c>.</returns>
@@ -43,17 +30,32 @@ namespace Neovolve.Configuration.DependencyInjection
         bool LogNestedChanges { get; }
 
         /// <summary>
-        ///     Reports a scalar property whose value may have changed and logs the difference if it did.
+        ///     Reports a scalar property whose value may have changed and logs the difference when change logging is
+        ///     enabled.
         /// </summary>
         /// <typeparam name="TValue">The compile time type of the property value.</typeparam>
         /// <param name="propertyPath">The name of the property.</param>
         /// <param name="previousValue">The value before the update.</param>
         /// <param name="updatedValue">The value after the update.</param>
-        /// <returns><c>true</c> if a change was logged; otherwise <c>false</c>.</returns>
+        /// <returns><c>true</c> if a change was detected (logged when change logging is enabled); otherwise <c>false</c>.</returns>
         /// <remarks>
         ///     The method is generic so value types are compared and formatted without boxing.
         /// </remarks>
         bool ReportValue<TValue>(string propertyPath, TValue previousValue, TValue updatedValue);
+
+        /// <summary>
+        ///     Reports a complex (child object) property change through a custom <see cref="IConfigChangeReporter{T}" />
+        ///     when one is registered for <typeparamref name="T" />.
+        /// </summary>
+        /// <typeparam name="T">The compile time type of the complex property value.</typeparam>
+        /// <param name="propertyPath">The property path.</param>
+        /// <param name="previousValue">The value before the update.</param>
+        /// <param name="updatedValue">The value after the update.</param>
+        /// <returns>
+        ///     <c>true</c> if a custom reporter handled the change; otherwise <c>false</c>, in which case generated code
+        ///     performs its default deep walk of the type's properties.
+        /// </returns>
+        bool TryReportComplex<T>(string propertyPath, T previousValue, T updatedValue);
 
         /// <summary>
         ///     Reports a collection of scalar values, logging an entry count change or any per-element value differences.
@@ -62,7 +64,7 @@ namespace Neovolve.Configuration.DependencyInjection
         /// <param name="propertyPath">The name of the property.</param>
         /// <param name="previousValues">The collection before the update.</param>
         /// <param name="updatedValues">The collection after the update.</param>
-        /// <returns><c>true</c> if a change was logged; otherwise <c>false</c>.</returns>
+        /// <returns><c>true</c> if a change was detected (logged when change logging is enabled); otherwise <c>false</c>.</returns>
         bool ReportValues<TItem>(string propertyPath, IReadOnlyList<TItem>? previousValues,
             IReadOnlyList<TItem>? updatedValues);
 
@@ -72,7 +74,7 @@ namespace Neovolve.Configuration.DependencyInjection
         /// <param name="propertyPath">The name of the property.</param>
         /// <param name="previousValue">The collection before the update.</param>
         /// <param name="updatedValue">The collection after the update.</param>
-        /// <returns><c>true</c> if a change was logged; otherwise <c>false</c>.</returns>
+        /// <returns><c>true</c> if a change was detected (logged when change logging is enabled); otherwise <c>false</c>.</returns>
         /// <remarks>
         ///     Per-element differences are not logged because the elements are complex types whose default formatting carries
         ///     no useful information.
@@ -86,7 +88,7 @@ namespace Neovolve.Configuration.DependencyInjection
         /// <param name="propertyPath">The name of the property.</param>
         /// <param name="previousCount">The number of entries before the update.</param>
         /// <param name="updatedCount">The number of entries after the update.</param>
-        /// <returns><c>true</c> if a change was logged; otherwise <c>false</c>.</returns>
+        /// <returns><c>true</c> if a change was detected (logged when change logging is enabled); otherwise <c>false</c>.</returns>
         bool ReportCount(string propertyPath, int previousCount, int updatedCount);
 
         /// <summary>

@@ -35,7 +35,7 @@ namespace Neovolve.Configuration.DependencyInjection.CodeFixes
 
         private const string SkipConfigPropertyAttributeName = "SkipConfigProperty";
 
-        private const string GeneratedNamespace = "Neovolve.Configuration.DependencyInjection.Generated";
+        private const string GeneratedNamespace = "Neovolve.Configuration.DependencyInjection.Generator";
 
         /// <inheritdoc />
         public override ImmutableArray<string> FixableDiagnosticIds { get; } = ImmutableArray.Create(DiagnosticId);

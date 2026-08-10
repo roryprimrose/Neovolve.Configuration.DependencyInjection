@@ -42,4 +42,18 @@ internal static class DiagnosticDescriptors
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
         helpLinkUri: HelpLink);
+
+    /// <summary>
+    ///     More than one <c>ConfigureWith&lt;T&gt;</c> root configuration type is registered within the same scope. Only a
+    ///     single root configuration type is supported per application.
+    /// </summary>
+    public static readonly DiagnosticDescriptor MultipleRoots = new(
+        "NCDI003",
+        "Multiple configuration roots are not supported",
+        "ConfigureWith is called more than once in the same scope (root type '{0}'); only a single root configuration "
+        + "type is supported per application. Combine the configuration under one root type and call ConfigureWith once.",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLink);
 }

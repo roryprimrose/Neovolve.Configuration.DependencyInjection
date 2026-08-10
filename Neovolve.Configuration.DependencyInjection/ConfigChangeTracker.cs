@@ -48,9 +48,38 @@ namespace Neovolve.Configuration.DependencyInjection
                     return false;
                 }
 
-                _registry.Report(propertyPath, previousValue, updatedValue, this);
+                // Change detection is independent of the log level so the aggregate ConfigUpdated event is still
+                // raised when per-property change logging is disabled. The change is only formatted and logged when
+                // the configured property change level is enabled.
+                if (_logger.IsEnabled(_options.LogPropertyChangeLevel))
+                {
+                    _registry.Report(propertyPath, previousValue, updatedValue, this);
+                }
 
                 return true;
+            }
+            catch (Exception ex)
+            {
+                LogConfigChangeFailed(_logger, _targetType, propertyPath, ex);
+
+                return false;
+            }
+        }
+
+        /// <inheritdoc />
+        public bool TryReportComplex<T>(string propertyPath, T previousValue, T updatedValue)
+        {
+            if (_logger == null
+                || _logger.IsEnabled(_options.LogPropertyChangeLevel) == false)
+            {
+                // A custom reporter exists to log or redact a change; when change logging is disabled there is
+                // nothing for it to do, so the generated deep walk (also gated on logging) is used instead.
+                return false;
+            }
+
+            try
+            {
+                return _registry.TryReport(propertyPath, previousValue, updatedValue, this);
             }
             catch (Exception ex)
             {
@@ -71,12 +100,17 @@ namespace Neovolve.Configuration.DependencyInjection
 
             try
             {
+                var loggingEnabled = _logger.IsEnabled(_options.LogPropertyChangeLevel);
+
                 var previousCount = previousValues?.Count ?? 0;
                 var updatedCount = updatedValues?.Count ?? 0;
 
                 if (previousCount != updatedCount)
                 {
-                    LogCountChange(_logger, _options.LogPropertyChangeLevel, _targetType, propertyPath, previousCount, updatedCount);
+                    if (loggingEnabled)
+                    {
+                        LogCountChange(_logger, _options.LogPropertyChangeLevel, _targetType, propertyPath, previousCount, updatedCount);
+                    }
 
                     return true;
                 }
@@ -96,7 +130,10 @@ namespace Neovolve.Configuration.DependencyInjection
                         continue;
                     }
 
-                    LogValueChange(_logger, _options.LogPropertyChangeLevel, _targetType, $"{propertyPath}[{index}]", Format(previousValues[index]), Format(updatedValues[index]));
+                    if (loggingEnabled)
+                    {
+                        _registry.Report($"{propertyPath}[{index}]", previousValues[index], updatedValues[index], this);
+                    }
 
                     changed = true;
                 }
@@ -129,7 +166,10 @@ namespace Neovolve.Configuration.DependencyInjection
                     return false;
                 }
 
-                LogCountChange(_logger, _options.LogPropertyChangeLevel, _targetType, propertyPath, previousCount, updatedCount);
+                if (_logger.IsEnabled(_options.LogPropertyChangeLevel))
+                {
+                    LogCountChange(_logger, _options.LogPropertyChangeLevel, _targetType, propertyPath, previousCount, updatedCount);
+                }
 
                 return true;
             }
@@ -156,7 +196,10 @@ namespace Neovolve.Configuration.DependencyInjection
                     return false;
                 }
 
-                LogCountChange(_logger, _options.LogPropertyChangeLevel, _targetType, propertyPath, previousCount, updatedCount);
+                if (_logger.IsEnabled(_options.LogPropertyChangeLevel))
+                {
+                    LogCountChange(_logger, _options.LogPropertyChangeLevel, _targetType, propertyPath, previousCount, updatedCount);
+                }
 
                 return true;
             }
@@ -203,35 +246,6 @@ namespace Neovolve.Configuration.DependencyInjection
             if (isValueType)
             {
                 LogConfigCopyDenied(_logger, _options.LogReadOnlyPropertyLevel, _targetType, propertyPath);
-            }
-        }
-
-        private static string Format<T>(T value)
-        {
-            if (typeof(T).IsValueType)
-            {
-                // A value type is never null and calling ToString directly is a constrained virtual call, so the
-                // value is not boxed.
-                return value!.ToString() ?? string.Empty;
-            }
-
-            // A reference is cast to object without boxing; the runtime treats the box of a reference type as a no-op.
-            var reference = (object?)value;
-
-            return reference == null ? "null" : reference.ToString() ?? "null";
-        }
-
-        /// <inheritdoc />
-        public bool IsChangeLoggingEnabled
-        {
-            get
-            {
-                if (_logger == null)
-                {
-                    return false;
-                }
-
-                return _logger.IsEnabled(_options.LogPropertyChangeLevel);
             }
         }
 

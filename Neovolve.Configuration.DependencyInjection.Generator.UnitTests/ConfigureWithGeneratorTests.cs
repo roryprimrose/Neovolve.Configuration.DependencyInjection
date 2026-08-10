@@ -137,6 +137,27 @@ namespace Sample
     }
 }";
 
+    private const string KeywordPropertyGraphSource = @"
+namespace Sample
+{
+    using Microsoft.Extensions.Hosting;
+
+    public sealed class RootConfig
+    {
+        public string @class { get; set; } = string.Empty;
+        public int @event { get; set; }
+        public string @namespace { get; set; } = string.Empty;
+    }
+
+    public static class Caller
+    {
+        public static void Configure(Microsoft.Extensions.Hosting.IHostBuilder builder)
+        {
+            builder.ConfigureWith<RootConfig>();
+        }
+    }
+}";
+
     [Fact]
     public void ClassifiesPropertiesIntoTypedChangeReports()
     {
@@ -167,6 +188,26 @@ namespace Sample
 
         // In deep mode the child is walked via its reporter.
         generated.Should().Contain("global__Sample_ChildConfig_Reporter.Report(\"Child\"");
+    }
+
+    [Fact]
+    public void EscapesKeywordPropertyNamesInGeneratedMemberAccess()
+    {
+        var harness = GeneratorTestHarness.Run(KeywordPropertyGraphSource);
+
+        harness.CompilationErrors.Should().BeEmpty();
+
+        var generated = harness.GeneratedSources[0];
+
+        // Member access uses the keyword-escaped identifier so the generated code compiles.
+        generated.Should().Contain("previous = injected.@class;");
+        generated.Should().Contain("injected.@class = current;");
+        generated.Should().Contain("current = updated.@event;");
+
+        // The reported property path uses the raw configuration name, not the escaped identifier.
+        generated.Should().Contain("changeTracker.ReportValue(\"class\", previous, current)");
+        generated.Should().Contain("changeTracker.ReportValue(\"event\", previous, current)");
+        generated.Should().NotContain("\"@class\"");
     }
 
     [Fact]
@@ -514,6 +555,74 @@ namespace Sample
     }
 
     [Fact]
+    public void ReportsMultipleRootsWhenConfigureWithCalledMoreThanOnceInSameScope()
+    {
+        const string source = @"
+namespace Sample
+{
+    using Microsoft.Extensions.Hosting;
+
+    public sealed class RootConfig
+    {
+        public string RootValue { get; set; } = string.Empty;
+    }
+
+    public sealed class OtherRoot
+    {
+        public string OtherValue { get; set; } = string.Empty;
+    }
+
+    public static class Caller
+    {
+        public static void Configure(IHostBuilder builder)
+        {
+            builder.ConfigureWith<RootConfig>();
+            builder.ConfigureWith<OtherRoot>();
+        }
+    }
+}";
+
+        var harness = GeneratorTestHarness.Run(source);
+
+        harness.GeneratorDiagnostics.Should()
+            .Contain(diagnostic => diagnostic.Id == "NCDI003"
+                && diagnostic.GetMessage().Contains("Sample.RootConfig"));
+        harness.GeneratorDiagnostics.Should()
+            .Contain(diagnostic => diagnostic.Id == "NCDI003"
+                && diagnostic.GetMessage().Contains("Sample.OtherRoot"));
+    }
+
+    [Fact]
+    public void DoesNotReportMultipleRootsForSeparateScopes()
+    {
+        const string source = @"
+namespace Sample
+{
+    using Microsoft.Extensions.Hosting;
+
+    public sealed class RootConfig
+    {
+        public string RootValue { get; set; } = string.Empty;
+    }
+
+    public sealed class OtherRoot
+    {
+        public string OtherValue { get; set; } = string.Empty;
+    }
+
+    public static class Caller
+    {
+        public static void ConfigureA(IHostBuilder builder) => builder.ConfigureWith<RootConfig>();
+        public static void ConfigureB(IHostBuilder builder) => builder.ConfigureWith<OtherRoot>();
+    }
+}";
+
+        var harness = GeneratorTestHarness.Run(source);
+
+        harness.GeneratorDiagnostics.Should().NotContain(diagnostic => diagnostic.Id == "NCDI003");
+    }
+
+    [Fact]
     public void ReportsReadOnlyCollectionInsteadOfNotHotReloadable()
     {
         const string source = @"
@@ -775,6 +884,11 @@ namespace Sample
             return false;
         }
 
+        public bool TryReportComplex<T>(string propertyPath, T previousValue, T updatedValue)
+        {
+            return false;
+        }
+
         public bool ReportValues<TItem>(string propertyPath, System.Collections.Generic.IReadOnlyList<TItem>? previousValues,
             System.Collections.Generic.IReadOnlyList<TItem>? updatedValues)
         {
@@ -799,8 +913,6 @@ namespace Sample
         public void ReportReadOnly(string propertyPath, bool isValueType)
         {
         }
-
-        public bool IsChangeLoggingEnabled => false;
 
         public bool LogNestedChanges => false;
     }

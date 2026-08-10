@@ -34,6 +34,21 @@ internal sealed class ConfigChangeReportHandler : IConfigChangeReportHandler
         context.LogChange(propertyPath, previousFormatted, updatedFormatted);
     }
 
+    /// <inheritdoc />
+    public bool TryReport<T>(string propertyPath, T previousValue, T updatedValue, IConfigChangeWriter context)
+    {
+        var reporter = _serviceProvider.GetService<IConfigChangeReporter<T>>();
+
+        if (reporter == null)
+        {
+            return false;
+        }
+
+        // A reporter that returns UseDefault is treated as not handled so the caller applies its own default (for a
+        // complex type this is the generated deep walk rather than ToString formatting).
+        return reporter.Report(propertyPath, previousValue, updatedValue, context) == ChangeReporting.Handled;
+    }
+
     private static string Format<T>(T value)
     {
         if (typeof(T).IsValueType)

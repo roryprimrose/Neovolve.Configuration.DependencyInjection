@@ -91,6 +91,26 @@ public class ServiceCollectionExtensionsTests
         action.Should().Throw<ArgumentNullException>();
     }
 
+    [Fact]
+    public void ConfigureWithThrowsWhenCalledMoreThanOnce()
+    {
+        var configuration = BuildConfiguration();
+        var services = new ServiceCollection();
+
+        services.ConfigureWith<Config>(configuration);
+
+        // The second registration is made from a separate scope (so the NCDI003 analyzer, which flags two calls in
+        // one scope, does not apply here) to verify the runtime guard rejects a second root on the same collection.
+        var action = () => ConfigureAgain(services, configuration);
+
+        action.Should().Throw<InvalidOperationException>();
+    }
+
+    private static void ConfigureAgain(IServiceCollection services, IConfiguration configuration)
+    {
+        services.ConfigureWith<Config>(configuration);
+    }
+
     private static IConfiguration BuildConfiguration()
     {
         return new ConfigurationBuilder()

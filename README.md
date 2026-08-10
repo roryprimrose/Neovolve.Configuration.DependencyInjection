@@ -35,9 +35,11 @@ Install-Package Neovolve.Configuration.DependencyInjection
 ```
 
 # Usage
-This package requires that the application bootstrapping provide a root configuration class that matches the configuration structure that the application uses. 
+This package requires that the application bootstrapping provide a root configuration class that matches the configuration structure that the application uses. The root type is a single central binding point that ties the configuration graph together; it is not intended to be injected or validated directly (see [Avoid resolving the root config service](#avoid-resolving-the-root-config-service)). The child types under the root are what applications inject and what validation applies to. `ConfigureWith<T>` is intended to be called once for the single application root; registering more than one root is not supported.
 
 The `ConfigureWith<T>` extension method registers the configuration type, all nested configuration types and all interfaces found as services in the host application. It will also ensure that `IOptions<>`, `IOptionsSnapshot<>` and `IOptionsMonitor<>` types are registered with the class types found under the root config type as well as all their interfaces.
+
+Each configuration type under the root is injected as a single instance resolved by its type. If the same configuration type appears at more than one path in the graph (for example two `EndpointConfig` properties bound to different sections), all of those occurrences resolve to the same injected instance rather than to independent per-path values.
 
 For example consider the following nested configuration type structure:
 
@@ -201,6 +203,8 @@ The warning can also be disabled project-wide with `<NoWarn>$(NoWarn);NCDI001</N
 - **Source generated validators** declared with `[OptionsValidator]` on a partial `IValidateOptions<T>` implementation. This keeps validation reflection free and AOT friendly. Register the validator as `IValidateOptions<T>` so the library picks it up.
 - **Custom validators** registered as `IValidateOptions<T>` for rules that cannot be expressed as attributes.
 
+Custom and source generated `IValidateOptions<T>` validators run for class configuration types, which flow through the options pipeline. Struct (value type) configuration types bypass the options pipeline and are bound once at startup, so they are validated with their data annotation attributes only; register class types where custom validation rules are required.
+
 ```csharp
 public class ThirdConfig : IThirdConfig
 {
@@ -215,7 +219,7 @@ public class ThirdConfig : IThirdConfig
 Invalid configuration fails fast at application startup. Child types are validated through `ValidateOnStart()`, while the root and struct configuration types are validated as they are bound. A failure throws an `OptionsValidationException` so the host does not start with invalid configuration.
 
 ## Validation on hot reload
-When a configuration change is detected, the reloaded values are validated before being applied to the injected raw types. If validation fails, the change is rejected as a whole: the failure is logged and the previously valid configuration is retained, so a single invalid value never produces a fragmented update where some properties change and others do not. A reload that passes validation is applied as normal.
+When a configuration change is detected, the reloaded values for each configuration type are validated before being applied to that type's injected raw instance. Validation and application are scoped to a single configuration type: if a type fails validation, that type's change is rejected as a whole, the failure is logged and its previously valid configuration is retained, so a single invalid value never produces a fragmented update within that type where some properties change and others do not. Each configuration type under the root is validated and applied independently, so a reload that changes several types applies each type's changes separately rather than as one atomic graph-wide transaction. A reload that passes validation is applied as normal.
 
 To supply your own validation behaviour, register a custom `IConfigValidator` before calling `ConfigureWith<T>`; the default implementation runs the registered `IValidateOptions<T>` validators.
 
@@ -252,6 +256,7 @@ All log events use the `Neovolve.Configuration.DependencyInjection` namespace as
 | Event ID | Event Name Suffix | Level | Description |
 |-|-|-|-|
 | 5000 | `PropertyUpdated` | Configurable (`LogPropertyChangeLevel`) | A property value changed during hot reload. |
+| 5000 | `CountUpdated` | Configurable (`LogPropertyChangeLevel`) | A collection or dictionary length changed during hot reload. |
 | 5001 | `ConfigUpdated` | Information | A configuration type completed hot reload (at least one property changed). |
 | 5002 | `UpdateFailed` | Error | Copying a property value failed with an exception. |
 | 5002 | `ValidationFailed` | Error | A reload was rejected because validation failed. |
@@ -291,10 +296,12 @@ The `Report` method receives:
 
 Return `ChangeReporting.Handled` to indicate the change was handled (the log entry was emitted or intentionally suppressed). Return `ChangeReporting.UseDefault` to fall through to the default `ToString()`-based formatting.
 
-Multiple reporters can be registered for different types. Each reporter is matched by the compile-time property type, so a reporter registered for `string` handles all `string` properties, and a reporter for `TimeSpan` handles all `TimeSpan` properties. Because reporters are resolved from DI, they can inject their own dependencies (e.g. `ILogger`, a secrets vault client, or other configuration).
+Multiple reporters can be registered for different types. Each reporter is matched by the compile-time property type, so a reporter registered for `string` handles all `string` properties (including `string` elements of collections and dictionary values), and a reporter for `TimeSpan` handles all `TimeSpan` properties. Because reporters are resolved from DI, they can inject their own dependencies (e.g. `ILogger`, a secrets vault client, or other configuration).
+
+A reporter can also be registered for a complex (child object) configuration type. When deep nested change logging is enabled, a registered reporter for a child type intercepts that child: return `ChangeReporting.Handled` to report the child change yourself and skip the per-property walk, or `ChangeReporting.UseDefault` to fall back to the default deep walk of the child's properties. A child object that appears or disappears (a `null` transition) is reported at the child's property path. This interception applies while a parent type walks the child in deep mode; a child type that hot reloads through its own configuration section is logged by its own value applier and its individual (scalar) property reporters, not through a child-type reporter.
 
 # Source generator
-This package includes a Roslyn source generator that runs in the project that calls `ConfigureWith<T>`. At compile time it walks the configuration type graph from each `ConfigureWith<T>` root and emits the registration code plus a strongly typed value applier for each configuration type. Each applier assigns the updated property values directly onto the injected instance, so the library binds and hot reloads configuration without runtime reflection and without boxing value type properties on the update path. The generator ships with the package and requires no configuration.
+This package includes a Roslyn source generator that runs in the project that calls `ConfigureWith<T>`. At compile time it walks the configuration type graph from each `ConfigureWith<T>` root and emits the registration code plus a strongly typed value applier for each configuration type. Each applier assigns the updated property values directly onto the injected instance, so the library applies hot reload changes without runtime reflection and without boxing value type properties on the update path. Initial binding and data annotation validation still use the framework's reflection based configuration binder; it is the change application (copying and comparing reloaded values) that is reflection free. The generator ships with the package and requires no configuration.
 
 Because the generator knows each property's type at compile time, it also decides how a property change is logged (when change logging is enabled), without any runtime type inspection:
 
@@ -328,7 +335,7 @@ The generator always treats `IEnumerable`, `Type`, `Assembly` and `Stream` as le
 Mark an individual property with `[SkipConfigProperty]`:
 
 ```csharp
-using Neovolve.Configuration.DependencyInjection.Generated;
+using Neovolve.Configuration.DependencyInjection.Generator;
 
 public class ServerConfig
 {
@@ -342,7 +349,7 @@ public class ServerConfig
 Mark a type with `[SkipConfigType]` to exclude it wherever it appears as a property, or list types at the assembly level:
 
 ```csharp
-using Neovolve.Configuration.DependencyInjection.Generated;
+using Neovolve.Configuration.DependencyInjection.Generator;
 
 [SkipConfigType]
 public class DiagnosticState
@@ -354,7 +361,7 @@ public class DiagnosticState
 [assembly: SkipConfigType(typeof(SomeThirdPartyType))]
 ```
 
-The generator also reports diagnostic **NCDI001** when a configuration type in the graph cannot be hot reloaded (see [Configuration types must be mutable classes to hot reload](#configuration-types-must-be-mutable-classes-to-hot-reload)). A code fix is included to convert a `struct` configuration type into a class. It reports diagnostic **NCDI002** for a get-only collection property that binds at startup but cannot be hot reloaded (see [Collection properties must be settable on the class to hot reload](#collection-properties-must-be-settable-on-the-class-to-hot-reload)), with code fixes that add the setter or apply `[SkipConfigProperty]`.
+The generator also reports diagnostic **NCDI001** when a configuration type in the graph cannot be hot reloaded (see [Configuration types must be mutable classes to hot reload](#configuration-types-must-be-mutable-classes-to-hot-reload)). A code fix is included to convert a `struct` configuration type into a class. It reports diagnostic **NCDI002** for a get-only collection property that binds at startup but cannot be hot reloaded (see [Collection properties must be settable on the class to hot reload](#collection-properties-must-be-settable-on-the-class-to-hot-reload)), with code fixes that add the setter or apply `[SkipConfigProperty]`. It reports diagnostic **NCDI003** when `ConfigureWith` is called more than once in the same scope, because only a single root configuration type is supported per application; combine the configuration under one root type and call `ConfigureWith` once. A second root registration on the same service collection is also rejected at runtime with an `InvalidOperationException`.
 
 # Recommendations
 
@@ -388,7 +395,7 @@ A collection configuration property (for example `ICollection<T>`, `IList<T>`, `
 
 Hot reload is different. The library hot reloads by assigning the reloaded value onto the injected singleton, which is a single atomic reference assignment, so a reader sees either the whole previous value or the whole new value. A get-only collection property cannot be assigned, so the only way to update it at runtime would be to clear and refill the existing collection in place. That is not safe: application code enumerating the collection on another thread during the reload would observe a torn result or throw, because the mutation is not atomic. For this reason a get-only collection property is bound once at startup and is not hot reloaded.
 
-This limitation applies only to the raw injected types (the configuration class and its interfaces). It does not affect `IOptionsSnapshot<T>` or `IOptionsMonitor<T>`, which always reflect the latest configuration because each access binds a fresh instance with the collection populated from the current configuration. If a configuration type has a get-only collection that must observe changes at runtime, either make the property settable on the class (see below) or consume the configuration through `IOptionsSnapshot<T>`/`IOptionsMonitor<T>` instead of the raw injected type.
+This limitation applies only to the raw injected types (the configuration class and its interfaces). It does not affect `IOptionsSnapshot<T>` or `IOptionsMonitor<T>`. `IOptionsMonitor<T>` always reflects the latest configuration, and `IOptionsSnapshot<T>` binds a fresh instance once per scope (cached for the lifetime of that scope) with the collection populated from the configuration current when the scope first resolved it. If a configuration type has a get-only collection that must observe changes at runtime, either make the property settable on the class (see below) or consume the configuration through `IOptionsSnapshot<T>`/`IOptionsMonitor<T>` instead of the raw injected type.
 
 To make a collection hot reload, declare it as a settable property (`{ get; set; }`) on the class so the reloaded collection is assigned atomically, and expose it as a get-only property on any interface so application code still cannot replace it:
 
@@ -418,4 +425,4 @@ For example, if the `First` property on `RootConfig` above was defined as `IFirs
 
 ## Avoid resolving the root config service
 
-The root configuration type provided to `ConfigureWith<T>` is registered as a service of `T` however using this service would typically break [Law of Demeter](https://en.wikipedia.org/wiki/Law_of_Demeter) in the application. Additionally, `ConfigureWith<T>` explicitly removes the service registrations of the root config for the `IOptions<T>`, `IOptionsSnapshot<T>` or `IOptionsMonitor<T>` services as they do not support hot reload. If you really do need to resolve root level configuration then use an interface like `IRootConfig` in the example above. In this case, hot reloaded data will still not be available on these services.
+The root configuration type provided to `ConfigureWith<T>` is registered as a service of `T` however using this service would typically break [Law of Demeter](https://en.wikipedia.org/wiki/Law_of_Demeter) in the application. Additionally, `ConfigureWith<T>` overrides the `IOptions<T>`, `IOptionsSnapshot<T>` and `IOptionsMonitor<T>` registrations for the root config so that resolving them returns `null`, because those services do not support hot reload. If you really do need to resolve root level configuration then use an interface like `IRootConfig` in the example above. In this case, hot reloaded data will still not be available on these services.

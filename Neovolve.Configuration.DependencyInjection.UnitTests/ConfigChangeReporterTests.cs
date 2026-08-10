@@ -174,6 +174,46 @@ public class ConfigChangeReporterTests
     }
 
     [Fact]
+    public void ReportValuesUsesCustomReporterForChangedListElements()
+    {
+        var reporter = Substitute.For<IConfigChangeReporter<string>>();
+
+        reporter.Report(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
+                Arg.Any<IConfigChangeWriter>())
+            .Returns(call =>
+            {
+                var writer = call.ArgAt<IConfigChangeWriter>(3);
+                writer.LogChange(call.ArgAt<string>(0), "[REDACTED]", "[REDACTED]");
+                return ChangeReporting.Handled;
+            });
+
+        var registry = BuildRegistry(reporter);
+        var logger = Logger();
+        var sut = new ConfigChangeTracker(registry, new ConfigureWithOptions(), typeof(SimpleType), logger);
+
+        var result = sut.ReportValues("Tags", new[] { "public" }, new[] { "s3cr3t" });
+
+        result.Should().BeTrue();
+        reporter.Received(1).Report("Tags[0]", "public", "s3cr3t", Arg.Any<IConfigChangeWriter>());
+        logger.Entries.Should().Contain(x => x.Message.Contains("[REDACTED]") && x.Message.Contains("Tags[0]"));
+        logger.Entries.Should().NotContain(x => x.Message.Contains("s3cr3t"));
+    }
+
+    [Fact]
+    public void ReportValuesUsesDefaultFormattingWhenNoReporterForElementType()
+    {
+        var registry = BuildRegistryWithNoReporters();
+        var logger = Logger();
+        var sut = new ConfigChangeTracker(registry, new ConfigureWithOptions(), typeof(SimpleType), logger);
+
+        var result = sut.ReportValues("Tags", new[] { "old" }, new[] { "new" });
+
+        result.Should().BeTrue();
+        logger.Entries.Should().Contain(x =>
+            x.Message.Contains("Tags[0]") && x.Message.Contains("old") && x.Message.Contains("new"));
+    }
+
+    [Fact]
     public void AddConfigChangeReporterThrowsWithNullServices()
     {
         IServiceCollection services = null!;
@@ -215,6 +255,43 @@ public class ConfigChangeReporterTests
         result.Should().BeFalse();
         logger.Entries.Should().Contain(x =>
             x.EventId.Id == 5004 && x.Message.Contains("First"));
+    }
+
+    [Fact]
+    public void TryReportReturnsTrueWhenReporterHandles()
+    {
+        var reporter = Substitute.For<IConfigChangeReporter<string>>();
+
+        reporter.Report(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Any<IConfigChangeWriter>()).Returns(ChangeReporting.Handled);
+
+        var registry = BuildRegistry(reporter);
+        var writer = Substitute.For<IConfigChangeWriter>();
+
+        registry.TryReport("First", "old", "new", writer).Should().BeTrue();
+    }
+
+    [Fact]
+    public void TryReportReturnsFalseWhenReporterUsesDefault()
+    {
+        var reporter = Substitute.For<IConfigChangeReporter<string>>();
+
+        reporter.Report(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Any<IConfigChangeWriter>()).Returns(ChangeReporting.UseDefault);
+
+        var registry = BuildRegistry(reporter);
+        var writer = Substitute.For<IConfigChangeWriter>();
+
+        registry.TryReport("First", "old", "new", writer).Should().BeFalse();
+    }
+
+    [Fact]
+    public void TryReportReturnsFalseWhenNoReporterRegistered()
+    {
+        var registry = BuildRegistryWithNoReporters();
+        var writer = Substitute.For<IConfigChangeWriter>();
+
+        registry.TryReport("First", "old", "new", writer).Should().BeFalse();
     }
 
     private IConfigChangeReportHandler BuildRegistry<T>(IConfigChangeReporter<T> reporter)

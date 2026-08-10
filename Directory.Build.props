@@ -5,6 +5,12 @@
 		<LangVersion>latest</LangVersion>
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
+		<!--
+			Embed the portable PDB inside each assembly so debug symbols travel with the DLL in the primary
+			package. This lets consumers who cannot reach the NuGet.org symbol server (offline, air-gapped or
+			private feeds) still get symbols, and makes a separate .snupkg symbol package unnecessary.
+		-->
+		<DebugType>embedded</DebugType>
 	</PropertyGroup>
 
 	<!--

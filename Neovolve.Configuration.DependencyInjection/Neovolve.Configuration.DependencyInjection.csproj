@@ -13,7 +13,6 @@
 		<PackageProjectUrl>https://github.com/roryprimrose/Neovolve.Configuration.DependencyInjection</PackageProjectUrl>
 		<RepositoryUrl>https://github.com/roryprimrose/Neovolve.Configuration.DependencyInjection</RepositoryUrl>
 		<PackageTags>Configuration</PackageTags>
-		<IncludeSymbols>true</IncludeSymbols>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 	</PropertyGroup>
 

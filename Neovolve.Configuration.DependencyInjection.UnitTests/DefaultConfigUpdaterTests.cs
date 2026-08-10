@@ -622,6 +622,183 @@ namespace Neovolve.Configuration.DependencyInjection.UnitTests
             logger.Entries.Should().NotContain(x => x.Message.Contains("Endpoints[api]"));
         }
 
+        [Fact]
+        public void UpdateConfigLogsDictionaryEqualCountKeyReplacementInDeepMode()
+        {
+            var injectedConfig = new DictionaryScalarType();
+            injectedConfig.Tags["oldKey"] = "value";
+
+            var updatedConfig = new DictionaryScalarType();
+            updatedConfig.Tags["newKey"] = "value";
+
+            var name = Guid.NewGuid().ToString();
+
+            Use(new ConfigureWithOptions
+            {
+                LogPropertyChangeLevel = LogLevel.Information,
+                NestedChangeLogging = NestedChangeLogging.Deep
+            });
+
+            var logger = Service<ICacheLogger<DefaultConfigUpdater>>();
+
+            SUT.UpdateConfig(injectedConfig, updatedConfig, name, logger);
+
+            // The count is unchanged but the removed and added keys are both reported.
+            logger.Entries.Should().Contain(x => x.EventId.Id == 5000 && x.Message.Contains("Tags[oldKey]"));
+            logger.Entries.Should().Contain(x => x.EventId.Id == 5000 && x.Message.Contains("Tags[newKey]"));
+        }
+
+        [Fact]
+        public void UpdateConfigLogsConfigUpdatedWhenPropertyChangeLoggingDisabled()
+        {
+            var injectedConfig = new DictionaryScalarType();
+            injectedConfig.Tags["key1"] = "old";
+
+            var updatedConfig = new DictionaryScalarType();
+            updatedConfig.Tags["key1"] = "new";
+
+            var name = Guid.NewGuid().ToString();
+
+            Use(new ConfigureWithOptions
+            {
+                LogPropertyChangeLevel = LogLevel.None,
+                NestedChangeLogging = NestedChangeLogging.Deep
+            });
+
+            var logger = Service<ICacheLogger<DefaultConfigUpdater>>();
+
+            SUT.UpdateConfig(injectedConfig, updatedConfig, name, logger);
+
+            // Property change events (5000) are suppressed by the disabled level, but detection still runs so the
+            // aggregate ConfigUpdated event (5001) is raised.
+            logger.Entries.Should().NotContain(x => x.EventId.Id == 5000);
+            logger.Entries.Should().Contain(x => x.EventId.Id == 5001);
+        }
+
+        [Fact]
+        public void UpdateConfigLogsComplexDictionaryValueNullTransitionInDeepMode()
+        {
+            var injectedConfig = new DictionaryComplexType();
+            injectedConfig.Endpoints["api"] = new DeepItem { Value = "old" };
+
+            var updatedConfig = new DictionaryComplexType();
+            updatedConfig.Endpoints["api"] = null!;
+
+            var name = Guid.NewGuid().ToString();
+
+            Use(new ConfigureWithOptions
+            {
+                LogPropertyChangeLevel = LogLevel.Information,
+                NestedChangeLogging = NestedChangeLogging.Deep
+            });
+
+            var logger = Service<ICacheLogger<DefaultConfigUpdater>>();
+
+            SUT.UpdateConfig(injectedConfig, updatedConfig, name, logger);
+
+            // The child value transitioning to null is reported even though the entry count is unchanged.
+            logger.Entries.Should().Contain(x => x.EventId.Id == 5000 && x.Message.Contains("Endpoints[api]"));
+        }
+
+        [Fact]
+        public void UpdateConfigUsesCustomReporterForComplexDictionaryValue()
+        {
+            var reporter = new CapturingDeepItemReporter();
+
+            var services = new ServiceCollection();
+            services.AddSingleton<IConfigChangeReporter<DeepItem>>(reporter);
+            Use<IConfigChangeReportHandler>(new ConfigChangeReportHandler(services.BuildServiceProvider()));
+
+            var injectedConfig = new DictionaryComplexType();
+            injectedConfig.Endpoints["api"] = new DeepItem { Value = "old" };
+
+            var updatedConfig = new DictionaryComplexType();
+            updatedConfig.Endpoints["api"] = new DeepItem { Value = "new" };
+
+            var name = Guid.NewGuid().ToString();
+
+            Use(new ConfigureWithOptions
+            {
+                LogPropertyChangeLevel = LogLevel.Information,
+                NestedChangeLogging = NestedChangeLogging.Deep
+            });
+
+            var logger = Service<ICacheLogger<DefaultConfigUpdater>>();
+
+            SUT.UpdateConfig(injectedConfig, updatedConfig, name, logger);
+
+            // The custom complex reporter intercepts the child change instead of the default per-property walk.
+            reporter.CallCount.Should().Be(1);
+            reporter.LastPath.Should().Be("Endpoints[api]");
+            logger.Entries.Should().Contain(x => x.Message.Contains("[COMPLEX]"));
+            logger.Entries.Should().NotContain(x => x.Message.Contains("Endpoints[api].Value"));
+        }
+
+        [Fact]
+        public void UpdateConfigFallsBackToDeepWalkWhenComplexReporterUsesDefault()
+        {
+            var reporter = new DeferringDeepItemReporter();
+
+            var services = new ServiceCollection();
+            services.AddSingleton<IConfigChangeReporter<DeepItem>>(reporter);
+            Use<IConfigChangeReportHandler>(new ConfigChangeReportHandler(services.BuildServiceProvider()));
+
+            var injectedConfig = new DictionaryComplexType();
+            injectedConfig.Endpoints["api"] = new DeepItem { Value = "old" };
+
+            var updatedConfig = new DictionaryComplexType();
+            updatedConfig.Endpoints["api"] = new DeepItem { Value = "new" };
+
+            var name = Guid.NewGuid().ToString();
+
+            Use(new ConfigureWithOptions
+            {
+                LogPropertyChangeLevel = LogLevel.Information,
+                NestedChangeLogging = NestedChangeLogging.Deep
+            });
+
+            var logger = Service<ICacheLogger<DefaultConfigUpdater>>();
+
+            SUT.UpdateConfig(injectedConfig, updatedConfig, name, logger);
+
+            // The reporter is consulted but defers, so the default deep walk logs the nested property change.
+            reporter.CallCount.Should().Be(1);
+            logger.Entries.Should().Contain(x => x.EventId.Id == 5000
+                                                 && x.Message.Contains("Endpoints[api].Value")
+                                                 && x.Message.Contains("old")
+                                                 && x.Message.Contains("new"));
+        }
+
+        private sealed class CapturingDeepItemReporter : IConfigChangeReporter<DeepItem>
+        {
+            public int CallCount { get; private set; }
+
+            public string? LastPath { get; private set; }
+
+            public ChangeReporting Report(string propertyPath, DeepItem previousValue, DeepItem updatedValue,
+                IConfigChangeWriter context)
+            {
+                CallCount++;
+                LastPath = propertyPath;
+                context.LogChange(propertyPath, "[COMPLEX]", "[COMPLEX]");
+
+                return ChangeReporting.Handled;
+            }
+        }
+
+        private sealed class DeferringDeepItemReporter : IConfigChangeReporter<DeepItem>
+        {
+            public int CallCount { get; private set; }
+
+            public ChangeReporting Report(string propertyPath, DeepItem previousValue, DeepItem updatedValue,
+                IConfigChangeWriter context)
+            {
+                CallCount++;
+
+                return ChangeReporting.UseDefault;
+            }
+        }
+
         private DefaultConfigUpdater SUT => GetSUT<DefaultConfigUpdater>();
     }
 }

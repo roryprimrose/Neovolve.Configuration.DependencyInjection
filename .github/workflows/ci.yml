@@ -105,7 +105,7 @@ jobs:
       run: Add-Content -Path ${env:GITHUB_ENV} "`nprojectName=$(${env:GITHUB_REPOSITORY}.substring(${env:GITHUB_REPOSITORY}.IndexOf('/') + 1))" -Encoding utf8
       
     - name: Pack
-      run: dotnet pack "./${{ env.projectName }}/${{ env.projectName }}.csproj" -c Release --no-build --include-symbols -o $GITHUB_WORKSPACE/staging
+      run: dotnet pack "./${{ env.projectName }}/${{ env.projectName }}.csproj" -c Release --no-build -o $GITHUB_WORKSPACE/staging
 
     - name: Publish build artifacts
       uses: actions/upload-artifact@v7
@@ -143,7 +143,7 @@ jobs:
     - name: Publish to MyGet.org
       env: 
         MYGET_APIKEY: ${{ secrets.MYGET_APIKEY }}
-      run: dotnet nuget push "*.symbols.nupkg" --api-key "$MYGET_APIKEY" --source https://www.myget.org/F/neovolve/api/v2/package --skip-duplicate
+      run: dotnet nuget push "*.nupkg" --api-key "$MYGET_APIKEY" --source https://www.myget.org/F/neovolve/api/v2/package --skip-duplicate
       continue-on-error: true # just in case MyGet is down
       
   release:
@@ -194,7 +194,7 @@ jobs:
       # than a personal access token secret, so publishing does not break when a PAT expires.
       env: 
         GPR_APIKEY: ${{ secrets.GITHUB_TOKEN }}
-      run: dotnet nuget push "*.symbols.nupkg" --api-key "$GPR_APIKEY" --source https://nuget.pkg.github.com/roryprimrose/index.json --skip-duplicate
+      run: dotnet nuget push "*.nupkg" --api-key "$GPR_APIKEY" --source https://nuget.pkg.github.com/roryprimrose/index.json --skip-duplicate
       
     - name: NuGet login (OIDC trusted publishing)
       uses: NuGet/login@v1
@@ -203,7 +203,7 @@ jobs:
         user: rprimrose
 
     - name: Publish to NuGet.org
-      run: dotnet nuget push "*.symbols.nupkg" --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+      run: dotnet nuget push "*.nupkg" --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
     - name: Create release and upload assets
       # Only create a GitHub release for an explicit version tag; main pre-release builds publish the
@@ -213,10 +213,9 @@ jobs:
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
-        tag_name: ${{ env.SemVer }}
+        tag_name: ${{ github.ref_name }}
         name: Release ${{ env.SemVer }}
         draft: false
         prerelease: ${{ contains(env.SemVer, 'beta') }}
         files: |
           ${{ env.projectName }}.${{ env.SemVer }}.nupkg
-          ${{ env.projectName }}.${{ env.SemVer }}.symbols.nupkg

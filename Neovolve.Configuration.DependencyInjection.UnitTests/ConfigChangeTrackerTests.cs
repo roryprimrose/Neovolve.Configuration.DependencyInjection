@@ -19,22 +19,6 @@ public class ConfigChangeTrackerTests
         _output = output;
     }
 
-    [Fact]
-    public void IsChangeLoggingEnabledReturnsFalseWhenNoLogger()
-    {
-        var sut = new ConfigChangeTracker(EmptyRegistry(), new ConfigureWithOptions(), typeof(string), null);
-
-        sut.IsChangeLoggingEnabled.Should().BeFalse();
-    }
-
-    [Fact]
-    public void IsChangeLoggingEnabledReturnsTrueWithLogger()
-    {
-        var sut = new ConfigChangeTracker(EmptyRegistry(), new ConfigureWithOptions(), typeof(string), Logger());
-
-        sut.IsChangeLoggingEnabled.Should().BeTrue();
-    }
-
     [Theory]
     [InlineData(NestedChangeLogging.Deep, true)]
     [InlineData(NestedChangeLogging.Summary, false)]

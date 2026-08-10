@@ -18,4 +18,20 @@ public interface IConfigChangeReportHandler
     /// <param name="updatedValue">The updated value.</param>
     /// <param name="context">The report context used to emit the log entry.</param>
     void Report<T>(string propertyPath, T previousValue, T updatedValue, IConfigChangeWriter context);
+
+    /// <summary>
+    ///     Reports a property value change only when a custom <see cref="IConfigChangeReporter{T}" /> is registered and
+    ///     handles it. No default formatting is performed so the caller can fall back to its own default behaviour (for
+    ///     example a deep walk of a complex type) when no reporter handles the change.
+    /// </summary>
+    /// <typeparam name="T">The property value type.</typeparam>
+    /// <param name="propertyPath">The property path.</param>
+    /// <param name="previousValue">The previous value.</param>
+    /// <param name="updatedValue">The updated value.</param>
+    /// <param name="context">The report context used to emit the log entry.</param>
+    /// <returns>
+    ///     <c>true</c> if a custom reporter handled the change; <c>false</c> if no reporter is registered or the reporter
+    ///     deferred to the default behaviour.
+    /// </returns>
+    bool TryReport<T>(string propertyPath, T previousValue, T updatedValue, IConfigChangeWriter context);
 }

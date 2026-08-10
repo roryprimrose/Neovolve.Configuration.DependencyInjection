@@ -73,6 +73,19 @@ public static class ServiceCollectionExtensions
         _ = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _ = configure ?? throw new ArgumentNullException(nameof(configure));
 
+        // Only a single root configuration type is supported per application. The first call registers a private
+        // marker; a second call on the same service collection is rejected so misuse fails fast rather than
+        // silently overwriting the shared configuration options with a different root's settings.
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(ConfigureWithRootMarker)))
+        {
+            throw new InvalidOperationException(
+                "ConfigureWith has already been called with a root configuration type. Only a single root "
+                + "configuration type is supported per application. Combine the configuration under one root type "
+                + "instead of calling ConfigureWith more than once.");
+        }
+
+        services.AddSingleton(new ConfigureWithRootMarker());
+
         // Add the options registration
         services.AddSingleton(c =>
         {

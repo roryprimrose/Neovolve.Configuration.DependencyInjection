@@ -67,5 +67,15 @@ internal readonly struct ConfigPropertyModel : IEquatable<ConfigPropertyModel>
 
     public string Name { get; }
 
+    /// <summary>
+    ///     Gets the property name escaped for use as a C# identifier in generated member access, prefixing reserved
+    ///     keywords with <c>@</c> so a property such as <c>class</c> emits <c>@class</c>.
+    /// </summary>
+    public string AccessName =>
+        Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(Name)
+        == Microsoft.CodeAnalysis.CSharp.SyntaxKind.None
+            ? Name
+            : "@" + Name;
+
     public string TypeFullyQualifiedName { get; }
 }

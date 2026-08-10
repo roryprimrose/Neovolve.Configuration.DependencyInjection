@@ -104,7 +104,7 @@ namespace Sample
             var fixedText = await ApplyFix(source, "RequiredData", SkipPropertyTitle);
 
             fixedText.Should().Contain("[SkipConfigProperty]");
-            fixedText.Should().Contain("using Neovolve.Configuration.DependencyInjection.Generated;");
+            fixedText.Should().Contain("using Neovolve.Configuration.DependencyInjection.Generator;");
             fixedText.Should().Contain("public ICollection<string> RequiredData { get; } = new Collection<string>();");
         }
 
